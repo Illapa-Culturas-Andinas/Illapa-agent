@@ -74,6 +74,7 @@ type = "independence"
 modules = [
     "illapa_agent.modules.catalog",
     "illapa_agent.modules.knowledge",
+    "illapa_agent.modules.editorial",
 ]
 
 [[tool.importlinter.contracts]]
@@ -82,5 +83,6 @@ type = "layers"
 containers = [
     "illapa_agent.modules.catalog",
     "illapa_agent.modules.knowledge",
+    "illapa_agent.modules.editorial",
 ]
 layers = ["module", "infrastructure", "application", "domain"]

@@ -1,0 +1,113 @@
+"""Edición contra el CMS real (Payload de `Pagina-Illapa`), con la sesión de un editor.
+
+Necesitan el CMS en marcha con el contenido de ejemplo (`pnpm seed`) y un editor de un solo
+sitio (SEED_EDITOR_EMAIL / SEED_EDITOR_PASSWORD):
+
+    ILLAPA_TEST_CMS_URL=http://localhost:3001
+    ILLAPA_TEST_CMS_EMAIL=editor@example.com
+    ILLAPA_TEST_CMS_PASSWORD=...
+
+Escriben borradores en el CMS: úselas solo contra una base de pruebas. Sin las variables, se
+omiten.
+"""
+
+import os
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+import pytest
+
+from illapa_agent.modules.editorial.application.editor import PageEditor
+from illapa_agent.modules.editorial.domain.models import EditRejected, PageNotFound, TextEdit
+from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
+from illapa_agent.shared.config import Settings
+
+CMS_URL = os.environ.get("ILLAPA_TEST_CMS_URL")
+EMAIL = os.environ.get("ILLAPA_TEST_CMS_EMAIL")
+PASSWORD = os.environ.get("ILLAPA_TEST_CMS_PASSWORD")
+pytestmark = pytest.mark.skipif(
+    not (CMS_URL and EMAIL and PASSWORD), reason="CMS de pruebas no configurado"
+)
+
+
+@pytest.fixture
+async def session() -> AsyncIterator[tuple[httpx.AsyncClient, str, list[int]]]:
+    async with httpx.AsyncClient(base_url=str(CMS_URL), timeout=30) as client:
+        response = await client.post(
+            "/api/users/login", json={"email": EMAIL, "password": PASSWORD}
+        )
+        response.raise_for_status()
+        body = response.json()
+        sites = [s["id"] if isinstance(s, dict) else s for s in body["user"]["sites"]]
+        yield client, body["token"], sites
+
+
+def _editor(client: httpx.AsyncClient) -> PageEditor:
+    settings = Settings(_env_file=None, cms_base_url=str(CMS_URL))  # type: ignore[call-arg]
+    return PageEditor(PayloadPagesRepository(settings, client=client))
+
+
+async def _published(client: httpx.AsyncClient, token: str, page_id: int) -> dict[str, Any]:
+    response = await client.get(
+        f"/api/pages/{page_id}", params={"depth": 0}, headers={"Authorization": f"JWT {token}"}
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
+    session: tuple[httpx.AsyncClient, str, list[int]],
+) -> None:
+    client, token, sites = session
+    editor = _editor(client)
+
+    pages = await editor.search("Salkantay", token=token)
+    assert pages and all(p.site in sites for p in pages)
+    page_id = pages[0].id
+
+    before = await _published(client, token, page_id)
+    _, texts = await editor.read_texts(page_id, token=token)
+    faq = next(t for t in texts if t.path.endswith(".answer"))
+    assert any(t.path == "title" for t in texts)
+    assert not any(t.path in {"slug", "path"} or t.path.endswith(".url") for t in texts)
+
+    new_answer = faq.value.rstrip(".") + " (revisado por el agente)."
+    saved = await editor.update_texts(
+        page_id, [TextEdit(faq.path, faq.value, new_answer)], token=token
+    )
+    assert saved.summary.status == "draft"
+
+    _, after = await editor.read_texts(page_id, token=token)
+    assert next(t for t in after if t.path == faq.path).value == new_answer
+    # Lo publicado sigue igual hasta que una persona publique el borrador.
+    published = await _published(client, token, page_id)
+    assert published["_status"] == "published"
+    assert published["components"] == before["components"]
+
+    # Volver a enviar el texto viejo como «actual» se rechaza: ya cambió.
+    with pytest.raises(EditRejected, match="cambió"):
+        await editor.update_texts(page_id, [TextEdit(faq.path, faq.value, "x")], token=token)
+
+    # Restaura el texto original (sigue siendo borrador).
+    await editor.update_texts(page_id, [TextEdit(faq.path, new_answer, faq.value)], token=token)
+
+
+async def test_el_editor_no_ve_paginas_de_otros_sitios(
+    session: tuple[httpx.AsyncClient, str, list[int]],
+) -> None:
+    client, token, _ = session
+    editor = _editor(client)
+    visible = {p.id for p in await editor.search("", token=token)}
+    # Páginas de otros sitios: los ids que el editor no ve en su listado.
+    other = next(i for i in range(1, 200) if i not in visible)
+    with pytest.raises(PageNotFound):
+        await editor.read_texts(other, token=token)
+
+
+async def test_sesion_invalida(session: tuple[httpx.AsyncClient, str, list[int]]) -> None:
+    client, _, _ = session
+    from illapa_agent.modules.editorial.domain.models import CmsUnauthorized
+
+    with pytest.raises(CmsUnauthorized):
+        await _editor(client).read_texts(1, token="token-invalido")

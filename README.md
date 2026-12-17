@@ -50,6 +50,38 @@ uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 
 El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`). Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
+## Persistencia
+
+Las conversaciones se guardan en **PostgreSQL 17**, el mismo servidor que usa el CMS (`Pagina-Illapa`), pero en una **base propia** (`illapa_agent`) con su propio rol, como hace la API de la plataforma: el agente no lee ni escribe la base del CMS.
+
+- **Checkpoints** (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`): estado de cada conversación, del checkpointer `AsyncPostgresSaver` de LangGraph.
+- **`agent_threads`**: `thread_id` (uuid) de cada conversación, `user_id` (el `users.id` del editor en el CMS) y `created_at`. No hay clave foránea porque el usuario vive en otra base.
+
+```bash
+DB_AGENT_PASSWORD=... psql -h <host> -U postgres -d postgres -f infrastructure/database/roles.sql
+uv run illapa-agent-migrate   # crea o actualiza el esquema; idempotente
+```
+
+```python
+from illapa_agent.persistence import ConversationNotFound, open_persistence
+
+async with open_persistence(settings) as persistence:
+    graph = build_orchestrator(ctx, modules, checkpointer=persistence.checkpointer)
+    thread = await persistence.start_conversation(user_id=editor_id)
+    config = await persistence.config_for(thread.thread_id, editor_id)  # valida el dueño
+    await graph.ainvoke({"messages": [...]}, config)
+    await persistence.threads.list_for_user(editor_id)
+    await persistence.delete_conversation(thread.thread_id, editor_id)  # y sus checkpoints
+```
+
+`config_for` y `delete_conversation` lanzan `ConversationNotFound` si la conversación no existe o es de otro usuario.
+
+Las pruebas de integración usan un PostgreSQL real; crean y borran una base por prueba:
+
+```bash
+ILLAPA_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres uv run pytest
+```
+
 ## Calidad
 
 ```bash

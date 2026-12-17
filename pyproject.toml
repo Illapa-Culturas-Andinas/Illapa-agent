@@ -13,12 +13,15 @@ dependencies = [
     "langchain-anthropic>=1.9.0",
     "langchain-openai>=1.8.8",
     "langgraph>=1.3.1",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
 ]
 
 [project.scripts]
 illapa-agent = "illapa_agent:main"
+illapa-agent-migrate = "illapa_agent.entrypoints.migrate:main"
 
 [build-system]
 requires = ["uv_build>=0.9.29,<0.10.0"]
@@ -61,7 +64,7 @@ type = "layers"
 layers = [
     "illapa_agent.entrypoints",
     "illapa_agent.bootstrap",
-    "illapa_agent.orchestrator | illapa_agent.modules",
+    "illapa_agent.orchestrator | illapa_agent.modules | illapa_agent.persistence",
     "illapa_agent.shared",
 ]
 

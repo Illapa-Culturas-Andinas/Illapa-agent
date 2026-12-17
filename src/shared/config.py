@@ -1,0 +1,28 @@
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Configuración leída de variables ILLAPA_* o de `.env`."""
+
+    model_config = SettingsConfigDict(env_prefix="ILLAPA_", env_file=".env", extra="ignore")
+
+    env: str = "local"
+    log_level: str = "INFO"
+
+    # Modelo en formato `proveedor:modelo` (langchain.chat_models.init_chat_model).
+    llm_model: str = "anthropic:claude-sonnet-5-5"
+    llm_temperature: float = 0.0
+
+    # Payload CMS (apps/cms). Puerto local 3001.
+    cms_base_url: str = "http://localhost:3001"
+    cms_api_key: SecretStr | None = None
+    cms_timeout_seconds: float = 10.0
+    default_site: str | None = Field(default=None, description="Sitio por mercado (en, es, pt)")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

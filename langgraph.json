@@ -1,0 +1,8 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "illapa": "./src/illapa_agent/entrypoints/graph.py:graph"
+  },
+  "env": ".env",
+  "python_version": "3.12"
+}

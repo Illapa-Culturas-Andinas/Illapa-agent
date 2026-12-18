@@ -1,5 +1,7 @@
+import asyncio
 import copy
 import json
+from pathlib import Path
 from typing import Any, cast
 
 import httpx
@@ -16,170 +18,201 @@ from illapa_agent.modules.editorial.domain.models import (
     PageNotFound,
     PageSummary,
     TextEdit,
+    TextField,
 )
-from illapa_agent.modules.editorial.domain.texts import apply_edits, extract_texts
+from illapa_agent.modules.editorial.domain.schema import PageSchema
+from illapa_agent.modules.editorial.domain.texts import (
+    add_component,
+    add_rows,
+    apply_edits,
+    extract,
+)
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
 from illapa_agent.orchestrator import build_orchestrator
 from illapa_agent.shared.config import Settings
 from illapa_agent.shared.context import AgentContext
 from illapa_agent.shared.module import ModuleContext
 
-
-def _lexical_text(text: str, fmt: int = 0) -> dict[str, Any]:
-    return {"type": "text", "text": text, "format": fmt, "detail": 0, "mode": "normal",
-            "style": "", "version": 1}  # fmt: skip
+FIXTURES = Path(__file__).parents[2] / "fixtures"
+SCHEMA_JSON = json.loads((FIXTURES / "cms_schema.json").read_text())
+SCHEMA = PageSchema.from_json(SCHEMA_JSON)
+FAQ = "components.9.items"
+DAYS = "components.4.days"
 
 
 def page_document() -> dict[str, Any]:
-    """Página como la devuelve Payload con depth=0 (estructura de apps/cms)."""
-    return {
-        "id": 12,
-        "title": "Tour al Valle Sagrado",
-        "slug": "valle-sagrado",
-        "path": "/tours/valle-sagrado/",
-        "site": 2,
-        "template": 3,
-        "_status": "published",
-        "updatedAt": "2026-12-17T10:00:00.000Z",
-        "excerpt": "Un tour de un dia por el valle sagrado de los incas",
-        "seo": {"title": "Valle sagrado", "description": "tour valle", "noindex": False},
-        "byline": {"author": "Rosa Quispe", "role": "guia oficial", "reviewedAt": None},
-        "components": [
-            {
-                "id": "c1",
-                "blockType": "hero",
-                "slotId": "s1",
-                "hidden": False,
-                "heading": "Valle sagrado de los incas",
-                "text": "Visita pisac, ollantaytambo y chinchero en un dia",
-                "image": 44,
-                "buttons": [{"id": "b1", "label": "Reserva aqui", "url": "/contacto/"}],
-            },
-            {
-                "id": "c2",
-                "blockType": "rich-text",
-                "slotId": "s2",
-                "kicker": "",
-                "heading": "Que vas a vivir",
-                "body": {
-                    "root": {
-                        "type": "root",
-                        "version": 1,
-                        "children": [
-                            {
-                                "type": "paragraph",
-                                "version": 1,
-                                "children": [
-                                    _lexical_text("Salimos temprano de Cusco "),
-                                    _lexical_text("a las 7 am", 1),
-                                    {
-                                        "type": "link",
-                                        "fields": {"url": "https://example.com", "newTab": True},
-                                        "children": [_lexical_text("ver mapa")],
-                                    },
-                                ],
-                            }
-                        ],
-                    }
-                },
-            },
-            {
-                "id": "c3",
-                "blockType": "faq",
-                "slotId": "s3",
-                "heading": "Preguntas frecuentes",
-                "items": [
-                    {
-                        "id": "q1",
-                        "question": "¿Incluye almuerso?",
-                        "answer": "Si, buffet en Urubamba",
-                    }
-                ],
-            },
-            {
-                "id": "c4",
-                "blockType": "tour-facts",
-                "slotId": "s4",
-                "groupSize": "12",
-                "maxAltitude": "3,400 m",
-                "difficulty": "facil",
-            },
-        ],
-    }
+    """Borrador real de la página del Salkantay (Payload, depth=0), con plantilla."""
+    return cast(dict[str, Any], json.loads((FIXTURES / "page_salkantay.json").read_text()))
 
 
-def test_extrae_solo_textos_de_prosa_con_rutas_y_limites() -> None:
-    texts = {t.path: t for t in extract_texts(page_document())}
-
-    assert set(texts) == {
-        "title",
-        "excerpt",
-        "seo.title",
-        "seo.description",
-        "byline.role",
-        "components.0.heading",
-        "components.0.text",
-        "components.0.buttons.0.label",
-        "components.1.heading",
-        "components.1.body.root.children.0.children.0.text",
-        "components.1.body.root.children.0.children.1.text",
-        "components.1.body.root.children.0.children.2.children.0.text",
-        "components.2.heading",
-        "components.2.items.0.question",
-        "components.2.items.0.answer",
-        "components.3.difficulty",
-    }
-    # Datos que el agente no toca: rutas, slugs, enlaces, nombres, cifras, ids.
-    assert not {"slug", "path", "byline.author", "components.3.maxAltitude"} & set(texts)
-    assert texts["seo.title"].max_length == 70
-    assert texts["seo.description"].max_length == 170
-    assert texts["excerpt"].max_length == 300
-    assert texts["components.2.items.0.answer"].label == (
-        "Componente 3 (faq) > Elemento 1 > Respuesta"
-    )
-    assert texts["components.1.body.root.children.0.children.1.text"].label == (
-        "Componente 2 (rich-text) > Texto enriquecido > Párrafo 1.2"
-    )
-
-
-def test_aplica_ediciones_sobre_una_copia_y_conserva_formato() -> None:
+def without_template() -> dict[str, Any]:
     doc = page_document()
-    original = copy.deepcopy(doc)
-    rich = "components.1.body.root.children.0.children.0.text"
+    doc["template"] = None
+    return doc
+
+
+def texts_of(doc: dict[str, Any]) -> dict[str, TextField]:
+    return {t.path: t for t in extract(doc, SCHEMA).texts}
+
+
+def test_lista_todos_los_textos_de_prosa_tambien_los_vacios() -> None:
+    texts = texts_of(page_document())
+
+    # Vacíos de cualquier componente, no solo SEO y resumen.
+    answer_day = texts["components.4.days.0.description"]
+    assert answer_day.value == "" and answer_day.label == (
+        "Componente 5 (Itinerario) > Días 1 > Descripción (vacío)"
+    )
+    assert texts["components.6.rows.0.note"].value == ""
+    assert texts[f"{FAQ}.0.answer"].value.startswith("No hace falta experiencia")
+    assert texts["seo.title"].max_length == 70
+    # Datos que el agente no toca: rutas, slugs, enlaces, cifras, altitudes, ids.
+    assert not {"slug", "path", "components.4.days.0.altitude", "components.1.groupSize"} & set(
+        texts
+    )
+    assert not any(p.endswith((".id", ".url", ".slotId")) for p in texts)
+
+
+def test_un_texto_enriquecido_vacio_se_lista_como_un_solo_campo() -> None:
+    doc = without_template()
+    doc["components"].append({"blockType": "rich-text", "heading": "Nuevo", "body": None})
+    texts = texts_of(doc)
+    body = texts["components.12.body"]
+    assert body.rich and body.value == "" and body.label.endswith("Contenido (vacío)")
 
     updated, touched = apply_edits(
-        doc,
-        [
-            TextEdit("components.2.items.0.question", "¿Incluye almuerso?", "¿Incluye almuerzo?"),
-            TextEdit(rich, "Salimos temprano de Cusco ", "Salimos temprano del Cusco "),
-            TextEdit("seo.title", "Valle sagrado", "Tour al Valle Sagrado de los Incas"),
-        ],
+        doc, SCHEMA, [TextEdit("components.12.body", "", "Primer párrafo.\n\nSegundo.")]
     )
+    assert touched == {"components"}
+    root = updated["components"][12]["body"]["root"]
+    assert [p["children"][0]["text"] for p in root["children"]] == ["Primer párrafo.", "Segundo."]
+
+
+def test_llena_campos_vacios_de_componentes_sin_tocar_lo_demas() -> None:
+    doc = page_document()
+    original = copy.deepcopy(doc)
+    path = "components.4.days.0.description"
+
+    updated, touched = apply_edits(doc, SCHEMA, [TextEdit(path, "", "Recojo en Cusco a las 4 am.")])
 
     assert doc == original
-    assert touched == {"components", "seo"}
-    assert updated["components"][2]["items"][0]["question"] == "¿Incluye almuerzo?"
-    node = updated["components"][1]["body"]["root"]["children"][0]["children"]
-    assert node[0]["text"] == "Salimos temprano del Cusco "  # espacio final conservado
-    assert node[1] == original["components"][1]["body"]["root"]["children"][0]["children"][1]
-    assert updated["seo"]["noindex"] is False
+    assert touched == {"components"}
+    assert updated["components"][4]["days"][0]["description"] == "Recojo en Cusco a las 4 am."
+    assert (
+        updated["components"][4]["days"][0]["altitude"]
+        == original["components"][4]["days"][0]["altitude"]
+    )
+    assert updated["seo"] == original["seo"]
+
+
+def test_listas_a_las_que_se_pueden_agregar_filas() -> None:
+    lists = {item.path: item for item in extract(page_document(), SCHEMA).lists}
+
+    faq = lists[FAQ]
+    assert (faq.rows, faq.max_rows) == (3, 30)
+    assert [(f.name, f.required) for f in faq.fields] == [("question", True), ("answer", True)]
+    assert [f.name for f in lists[DAYS].fields] == [
+        "title",
+        "summary",
+        "description",
+        "meals",
+        "accommodation",
+    ]
+    # La galería pide imágenes y los precios cifras: no se agregan filas solo con texto.
+    assert not any(p.startswith(("components.7", "components.6")) for p in lists)
+
+
+def test_agrega_una_pregunta_frecuente_y_un_dia_de_itinerario() -> None:
+    doc = page_document()
+    updated, touched = add_rows(
+        doc,
+        SCHEMA,
+        FAQ,
+        [{"question": "¿Hay señal de celular?", "answer": "Solo en algunos tramos del camino."}],
+    )
+    assert touched == {"components"}
+    assert updated["components"][9]["items"][-1] == {
+        "question": "¿Hay señal de celular?",
+        "answer": "Solo en algunos tramos del camino.",
+    }
+    assert len(updated["components"][9]["items"]) == 4
+    assert updated["components"][9]["items"][:3] == doc["components"][9]["items"]
+
+    updated, _ = add_rows(
+        updated, SCHEMA, DAYS, [{"title": "Día 5: Cusco", "summary": "", "meals": "Desayuno"}]
+    )
+    assert updated["components"][4]["days"][-1] == {"title": "Día 5: Cusco", "meals": "Desayuno"}
+    assert updated["components"][9]["items"][-1]["question"] == "¿Hay señal de celular?"
+
+
+@pytest.mark.parametrize(
+    ("list_path", "rows", "reason"),
+    [
+        (FAQ, [], "No hay filas"),
+        (FAQ, [{"question": "¿Y?"}], "falta el campo obligatorio 'answer'"),
+        (FAQ, [{"question": "¿Y?", "answer": "Sí", "url": "/x/"}], "campos no permitidos"),
+        ("components.7.images", [{"caption": "x"}], "no es una lista"),
+        ("slug", [{"text": "x"}], "no es una lista"),
+        (FAQ, [{"question": "¿Y?", "answer": "Sí"}] * 28, "admite 30 como máximo"),
+    ],
+)
+def test_rechaza_filas_invalidas(list_path: str, rows: list[dict[str, str]], reason: str) -> None:
+    with pytest.raises(EditRejected, match=reason):
+        add_rows(page_document(), SCHEMA, list_path, rows)
+
+
+def test_componentes_nuevos_solo_en_paginas_sin_plantilla() -> None:
+    locked = extract(page_document(), SCHEMA)
+    assert locked.template_locked and locked.components == []
+    with pytest.raises(EditRejected, match="plantilla"):
+        add_component(page_document(), SCHEMA, "faq", {"heading": "Dudas"})
+
+    free = extract(without_template(), SCHEMA)
+    offered = {c.type for c in free.components}
+    assert {"faq", "itinerary", "rich-text", "list", "includes"} <= offered
+    # Los que dependen de imágenes, enlaces, cifras o coordenadas no se ofrecen.
+    assert not {"hero", "gallery", "image", "video", "map", "tour-facts", "cta"} & offered
+
+    updated, touched = add_component(without_template(), SCHEMA, "faq", {"heading": "Más dudas"})
+    assert touched == {"components"}
+    assert updated["components"][-1] == {"blockType": "faq", "heading": "Más dudas"}
+    # Luego sus filas se agregan como en cualquier lista.
+    updated, _ = add_rows(
+        updated,
+        SCHEMA,
+        "components.12.items",
+        [{"question": "¿Y la propina?", "answer": "Es voluntaria."}],
+    )
+    assert updated["components"][12]["items"] == [
+        {"question": "¿Y la propina?", "answer": "Es voluntaria."}
+    ]
+    with pytest.raises(EditRejected, match="solo con texto"):
+        add_component(without_template(), SCHEMA, "gallery", {"heading": "Fotos"})
+    with pytest.raises(EditRejected, match="no hay ningún texto"):
+        add_component(without_template(), SCHEMA, "faq", {})
 
 
 @pytest.mark.parametrize(
     ("edit", "reason"),
     [
-        (TextEdit("slug", "valle-sagrado", "otro"), "no es un texto editable"),
-        (TextEdit("components.0.buttons.0.url", "/contacto/", "/x/"), "no es un texto editable"),
-        (TextEdit("byline.author", "Rosa Quispe", "Rosa"), "no es un texto editable"),
-        (TextEdit("components.9.heading", "x", "y"), "no es un texto editable"),
+        (TextEdit("slug", "salkantay", "otro"), "no es un texto editable"),
+        (TextEdit("components.4.days.0.altitude", "x", "y"), "no es un texto editable"),
+        (TextEdit("components.99.heading", "x", "y"), "no es un texto editable"),
         (TextEdit("title", "Otro título", "Nuevo"), "cambió desde que se leyó"),
-        (TextEdit("title", "Tour al Valle Sagrado", "   "), "está vacío"),
-        (TextEdit("seo.title", "Valle sagrado", "x" * 71), "máximo es 70"),
+        (TextEdit("components.4.days.0.description", "algo", "Nuevo"), "cambió desde que se leyó"),
+        (
+            TextEdit("seo.title", "Trek Salkantay 4 días a Machu Picchu | Illapa", "   "),
+            "está vacío",
+        ),
+        (
+            TextEdit("seo.title", "Trek Salkantay 4 días a Machu Picchu | Illapa", "x" * 71),
+            "máximo es 70",
+        ),
     ],
 )
 def test_rechaza_ediciones_invalidas(edit: TextEdit, reason: str) -> None:
     with pytest.raises(EditRejected, match=reason):
-        apply_edits(page_document(), [edit])
+        apply_edits(page_document(), SCHEMA, [edit])
 
 
 @pytest.mark.parametrize(
@@ -191,40 +224,33 @@ def test_lista_y_llena_resumen_y_seo_vacios(seo: Any) -> None:
     doc = page_document()
     doc["seo"] = seo
     del doc["excerpt"]
-    doc["components"][1]["kicker"] = ""  # otros campos vacíos siguen sin listarse
 
-    texts = {t.path: t for t in extract_texts(doc)}
+    texts = texts_of(doc)
     for path in ("excerpt", "seo.title", "seo.description"):
         assert texts[path].value == "" and texts[path].label.endswith("(vacío)")
-    assert texts["seo.title"].max_length == 70
-    assert "components.1.kicker" not in texts
 
     updated, touched = apply_edits(
         doc,
+        SCHEMA,
         [
-            TextEdit("seo.title", "", "Tour al Valle Sagrado en 1 día"),
-            TextEdit("seo.description", "", "Pisac, Ollantaytambo y Chinchero en un día."),
-            TextEdit("excerpt", "", "Un día por el Valle Sagrado de los Incas."),
+            TextEdit("seo.title", "", "Trek Salkantay 4 días"),
+            TextEdit("excerpt", "", "Cuatro días a pie hasta Machu Picchu."),
         ],
     )
     assert touched == {"seo", "excerpt"}
-    assert updated["seo"]["title"] == "Tour al Valle Sagrado en 1 día"
-    assert updated["seo"]["description"].startswith("Pisac")
-    assert updated["excerpt"] == "Un día por el Valle Sagrado de los Incas."
+    assert updated["seo"]["title"] == "Trek Salkantay 4 días"
+    assert updated["excerpt"] == "Cuatro días a pie hasta Machu Picchu."
     if seo and "noindex" in seo:
         assert updated["seo"]["noindex"] is True
-    with pytest.raises(EditRejected, match="máximo es 70"):
-        apply_edits(doc, [TextEdit("seo.title", "", "x" * 71)])
-    with pytest.raises(EditRejected, match="cambió"):
-        apply_edits(doc, [TextEdit("seo.title", "Otro", "Nuevo")])
 
 
 def test_rechaza_lote_vacio_o_con_rutas_repetidas() -> None:
     with pytest.raises(EditRejected):
-        apply_edits(page_document(), [])
-    edit = TextEdit("title", "Tour al Valle Sagrado", "Tour Valle Sagrado")
+        apply_edits(page_document(), SCHEMA, [])
+    title = page_document()["title"]
+    edit = TextEdit("title", title, "Salkantay")
     with pytest.raises(EditRejected, match="más de un cambio"):
-        apply_edits(page_document(), [edit, edit])
+        apply_edits(page_document(), SCHEMA, [edit, edit])
 
 
 # --- Repositorio REST de Payload -------------------------------------------------------
@@ -240,6 +266,8 @@ async def test_repositorio_usa_la_sesion_del_editor_y_guarda_borrador(settings: 
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
+        if request.url.path == "/api/assistant/schema":
+            return httpx.Response(200, json=SCHEMA_JSON)
         if request.method == "GET" and request.url.path == "/api/pages":
             return httpx.Response(200, json={"docs": [page_document()]})
         if request.method == "GET":
@@ -251,14 +279,17 @@ async def test_repositorio_usa_la_sesion_del_editor_y_guarda_borrador(settings: 
     [found] = await repo.search("valle", token="tok")
     page = await repo.get(12, token="tok")
     saved = await repo.save_draft(12, {"title": "Nuevo"}, token="tok")
+    schema = await repo.get_schema(token="tok")
+    assert await repo.get_schema(token="tok") == schema  # en caché: una sola petición
 
-    assert found == PageSummary(
-        12, "Tour al Valle Sagrado", "/tours/valle-sagrado/", "published", 2
-    )
-    assert page.document["components"][2]["blockType"] == "faq"
+    doc = page_document()
+    assert found == PageSummary(doc["id"], doc["title"], doc["path"], doc["_status"], doc["site"])
+    assert page.document["components"][9]["blockType"] == "faq"
+    assert schema == SCHEMA_JSON
     assert saved.summary.title == "Nuevo" and saved.summary.status == "draft"
     assert all(c.headers["Authorization"] == "JWT tok" for c in calls)
-    search, get, patch = calls
+    search, get, patch, schema_call = calls
+    assert schema_call.url.path == "/api/assistant/schema"
     assert search.url.params["where[title][like]"] == "valle"
     assert search.url.params["draft"] == "true"
     assert get.url.path == "/api/pages/12" and get.url.params["draft"] == "true"
@@ -300,6 +331,10 @@ class FakePages:
         self.draft: dict[str, Any] | None = None
         self.tokens: list[str] = []
 
+    async def get_schema(self, *, token: str) -> dict[str, Any]:
+        self.tokens.append(token)
+        return SCHEMA_JSON
+
     async def search(self, query: str, *, token: str, limit: int = 10) -> list[PageSummary]:
         self.tokens.append(token)
         doc = self.draft or self.published
@@ -307,9 +342,11 @@ class FakePages:
 
     async def get(self, page_id: int, *, token: str) -> Page:
         self.tokens.append(token)
-        if page_id != 12:
+        if page_id != 9:
             raise PageNotFound(str(page_id))
-        return _page(copy.deepcopy(self.draft or self.published))
+        page = _page(copy.deepcopy(self.draft or self.published))
+        await asyncio.sleep(0)  # como una respuesta HTTP: otras tareas corren entre medias
+        return page
 
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         self.tokens.append(token)
@@ -325,13 +362,33 @@ def _page(doc: dict[str, Any]) -> Page:
 async def test_editor_relee_antes_de_guardar_y_no_pisa_cambios_ajenos() -> None:
     pages = FakePages()
     editor = PageEditor(pages)
-    _, texts = await editor.read_texts(12, token="t")
-    title = next(t for t in texts if t.path == "title")
+    _, texts = await editor.read_texts(9, token="t")
+    title = next(t for t in texts.texts if t.path == "title")
 
     pages.published["title"] = "Título cambiado por otra persona"
     with pytest.raises(EditRejected, match="cambió"):
-        await editor.update_texts(12, [TextEdit("title", title.value, "Nuevo")], token="t")
+        await editor.update_texts(9, [TextEdit("title", title.value, "Nuevo")], token="t")
     assert pages.draft is None
+
+
+async def test_escrituras_simultaneas_en_la_misma_pagina_no_se_pisan() -> None:
+    pages = FakePages()
+    editor = PageEditor(pages)
+    faq_row = {"question": "¿Puedo alquilar bastones?", "answer": "Sí, en Cusco."}
+
+    await asyncio.gather(
+        editor.add_rows(9, FAQ, [faq_row], token="t"),
+        editor.add_rows(9, DAYS, [{"title": "Día 5"}], token="t"),
+        editor.update_texts(
+            9, [TextEdit("components.4.days.0.description", "", "Recojo a las 4 am.")], token="t"
+        ),
+    )
+
+    assert pages.draft is not None
+    components = pages.draft["components"]
+    assert components[9]["items"][-1] == faq_row
+    assert components[4]["days"][-1] == {"title": "Día 5"}
+    assert components[4]["days"][0]["description"] == "Recojo a las 4 am."
 
 
 class ToolCallingFake(GenericFakeChatModel):
@@ -365,47 +422,70 @@ def _app(llm_messages: list[AIMessage], pages: FakePages, settings: Settings) ->
     return build_orchestrator(router_ctx, [Prebuilt()])
 
 
-async def test_flujo_completo_lee_y_guarda_borrador_con_la_sesion_del_editor(
+def _call(name: str, args: dict[str, Any], call_id: str) -> AIMessage:
+    return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+async def test_flujo_completo_completa_vacios_y_agrega_filas_con_la_sesion_del_editor(
     settings: Settings,
 ) -> None:
     pages = FakePages()
-    question = "components.2.items.0.question"
+    empty = "components.4.days.0.description"
     messages = [
-        AIMessage("", tool_calls=[{"name": "read_page_texts", "args": {"page_id": 12}, "id": "1"}]),
-        AIMessage(
-            "",
-            tool_calls=[
-                {
-                    "name": "update_page_texts",
-                    "args": {
-                        "page_id": 12,
-                        "changes": [
-                            {
-                                "path": question,
-                                "current_text": "¿Incluye almuerso?",
-                                "new_text": "¿Incluye almuerzo?",
-                            }
-                        ],
-                    },
-                    "id": "2",
-                }
-            ],
+        _call("read_page_texts", {"page_id": 9}, "1"),
+        _call(
+            "update_page_texts",
+            {
+                "page_id": 9,
+                "changes": [
+                    {"path": empty, "current_text": "", "new_text": "Recojo en Cusco a las 4 am."}
+                ],
+            },
+            "2",
         ),
+        _call(
+            "add_page_items",
+            {
+                "page_id": 9,
+                "list_path": FAQ,
+                "rows": [{"question": "¿Hay señal?", "answer": "Solo en algunos tramos."}],
+            },
+            "3",
+        ),
+        _call(
+            "add_page_items",
+            {"page_id": 9, "list_path": DAYS, "rows": [{"title": "Día 5: Cusco"}]},
+            "4",
+        ),
+        _call("add_page_component", {"page_id": 9, "component_type": "faq", "fields": {}}, "5"),
         AIMessage("Listo: guardado como borrador."),
     ]
     app = _app(messages, pages, settings)
 
     result = await app.ainvoke(
-        {"messages": [HumanMessage("Corrige la página 12")]},
+        {"messages": [HumanMessage("Completa la página 9")]},
         context=AgentContext(cms_token="sesion-editor", user_id=7),
     )
 
-    tool_outputs = [m.content for m in result["messages"] if isinstance(m, ToolMessage)]
-    assert f"[{question}]" in tool_outputs[0] and "'¿Incluye almuerso?'" in tool_outputs[0]
-    assert tool_outputs[1].startswith("Guardado como borrador: 1 texto(s)")
+    read, update, faq, day, component = [
+        m.content for m in result["messages"] if isinstance(m, ToolMessage)
+    ]
+    assert f"[{empty}]" in read and "Descripción (vacío): ''" in read
+    assert (
+        f"[{FAQ}]" in read and "tiene 3 fila(s); admite hasta 30, se pueden agregar 27 más" in read
+    )
+    assert "la página usa una plantilla" in read
+    assert update.startswith("Guardado como borrador: 1 texto(s)")
+    assert faq.startswith(f"Guardado como borrador: 1 fila(s) nueva(s) en {FAQ}")
+    assert day.startswith("Guardado como borrador")
+    assert component.startswith("No se guardó ningún cambio") and "plantilla" in component
+
     assert pages.draft is not None
-    assert pages.draft["components"][2]["items"][0]["question"] == "¿Incluye almuerzo?"
-    assert pages.published["components"][2]["items"][0]["question"] == "¿Incluye almuerso?"
+    draft = pages.draft["components"]
+    assert draft[4]["days"][0]["description"] == "Recojo en Cusco a las 4 am."
+    assert draft[9]["items"][-1] == {"question": "¿Hay señal?", "answer": "Solo en algunos tramos."}
+    assert draft[4]["days"][-1] == {"title": "Día 5: Cusco"}
+    assert len(pages.published["components"][9]["items"]) == 3  # lo publicado no cambia
     assert set(pages.tokens) == {"sesion-editor"}
     assert result["messages"][-1].content == "Listo: guardado como borrador."
 
@@ -413,11 +493,11 @@ async def test_flujo_completo_lee_y_guarda_borrador_con_la_sesion_del_editor(
 async def test_sin_sesion_del_editor_no_lee_ni_escribe(settings: Settings) -> None:
     pages = FakePages()
     messages = [
-        AIMessage("", tool_calls=[{"name": "read_page_texts", "args": {"page_id": 12}, "id": "1"}]),
+        _call("read_page_texts", {"page_id": 9}, "1"),
         AIMessage("No tengo acceso."),
     ]
     result = await _app(messages, pages, settings).ainvoke(
-        {"messages": [HumanMessage("Corrige la página 12")]}
+        {"messages": [HumanMessage("Corrige la página 9")]}
     )
     [output] = [m.content for m in result["messages"] if isinstance(m, ToolMessage)]
     assert output.startswith("No hay sesión del editor")

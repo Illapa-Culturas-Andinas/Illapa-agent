@@ -56,11 +56,18 @@ El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`in
 
 El equipo de ventas y marketing escribe los textos en el CMS; el agente los corrige (ortografía, gramática, claridad) y los mejora para SEO sin inventar datos ni quitar la experiencia del autor. El prompt está fijo en `modules/editorial/application/prompt.py`.
 
-Herramientas, sobre la colección `pages` de Payload:
+Herramientas, sobre la colección `pages` de Payload. Los campos salen del esquema que publica el CMS (`GET /api/assistant/schema`, derivado de su configuración), así que el agente ve todo lo que hay, también lo vacío, sin copiar la definición del CMS:
 
 - `search_pages`: busca páginas por título.
-- `read_page_texts`: lista los textos editables de una página (incluido su borrador) con su ruta, su nombre y su límite de caracteres. Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y el texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras e ids no se tocan. El resumen y el título y la descripción SEO se listan siempre, aunque estén vacíos, para que el agente pueda redactarlos.
-- `update_page_texts`: guarda los textos aprobados **como borrador** (`?draft=true`); lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Respeta los límites del CMS (título SEO 70, descripción SEO 170, resumen 300).
+- `read_page_texts`: lee una página (incluido su borrador) y devuelve:
+  - todos sus textos de prosa con su ruta, su nombre y su límite de caracteres, **también los vacíos** de cualquier componente (la respuesta de una pregunta frecuente, la descripción de un día, el SEO, el resumen...). Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras, altitudes e ids no se tocan;
+  - las listas a las que se pueden agregar filas (preguntas frecuentes, días de itinerario, elementos de una lista, incluye / no incluye...) con sus campos y cuántas filas admiten;
+  - si la página **no** usa plantilla, los componentes que se pueden agregar. Con plantilla, los componentes los fija la plantilla y solo se completan.
+- `update_page_texts`: guarda textos corregidos, mejorados o redactados (también en campos vacíos).
+- `add_page_items`: agrega filas al final de una lista (una pregunta frecuente, un día de itinerario...).
+- `add_page_component`: agrega un componente al final de una página sin plantilla. Solo se ofrecen los que tienen sentido con texto (texto, lista, itinerario, incluye / no incluye, preguntas frecuentes, tabla); los que dependen de imágenes, enlaces, cifras o coordenadas (portada, galería, imagen, vídeo, mapa, datos del tour) no.
+
+Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
 
 El agente actúa **con la sesión del editor**: el token de sesión del CMS llega en el contexto de cada llamada y el CMS aplica sus permisos (un editor solo ve y edita las páginas de sus sitios). El token no se guarda en los checkpoints.
 
@@ -75,6 +82,26 @@ await graph.ainvoke(
 ```
 
 En local, `ILLAPA_CMS_TOKEN=<token de POST /api/users/login> uv run illapa-agent`.
+
+## Chat en el panel del CMS (API HTTP)
+
+Vendedores y marketeros usan el agente desde el CMS: menú **Asistente** (`/admin/asistente`) o el botón **Revisar con el asistente** de cada página, que abre el chat con esa página como contexto. El navegador habla solo con el CMS; el servidor del CMS reenvía cada petición al agente con la sesión del editor.
+
+```bash
+uv run illapa-agent-serve     # API en ILLAPA_HTTP_HOST:ILLAPA_HTTP_PORT (127.0.0.1:8100)
+```
+
+En el CMS, `ASSISTANT_URL=http://<host del agente>:8100` (sin la variable, el chat aparece desactivado). Requiere `ILLAPA_DATABASE_URL` y `ILLAPA_CMS_BASE_URL`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /v1/health` | Estado. |
+| `GET /v1/conversations` | Conversaciones del editor (las 30 últimas, con su primer mensaje). |
+| `POST /v1/conversations` | Nueva conversación (201). |
+| `GET /v1/conversations/{id}/messages` | Mensajes visibles (los del editor y las respuestas; no las herramientas). |
+| `POST /v1/conversations/{id}/messages` | `{"text": "...", "pageId": 9}` → respuesta del agente y `saved` (si guardó un borrador). |
+
+Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo, 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
 
 ## Persistencia
 
@@ -121,5 +148,7 @@ uv run lint-imports
 
 - `knowledge`: sustituir `InMemoryKnowledgeRetriever` por un retriever real (p. ej. pgvector sobre `articles`).
 - `catalog`: confirmar con el equipo del CMS el filtro por sitio (`where[site][equals]`) y la autenticación por API key de solo lectura.
+- `editorial`: quitar filas o componentes, y mover filas (hoy solo se agregan al final).
+- Chat: respuestas en streaming (hoy el CMS espera la respuesta completa, hasta 5 minutos).
 - `editorial`: aprobación de cambios con interrupción de LangGraph (hoy la pide el prompt; el resultado siempre queda como borrador), y el prompt editable desde el CMS.
 - `editorial`: el texto enriquecido se edita por fragmentos (cada tramo con su formato); una frase con negrita en medio son varios campos.

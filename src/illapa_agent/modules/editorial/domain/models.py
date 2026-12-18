@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from illapa_agent.modules.editorial.domain.schema import SchemaField
 
 PageStatus = Literal["draft", "published"]
 
@@ -19,8 +21,37 @@ class TextField:
 
     path: str  # p. ej. "components.2.items.0.answer"
     label: str  # p. ej. "Componente 3 (faq) > Pregunta 1 > Respuesta"
-    value: str
+    value: str  # "" si está vacío
     max_length: int | None = None
+    rich: bool = False  # texto enriquecido vacío: se llena con texto plano (párrafos)
+
+
+@dataclass(frozen=True)
+class ListField:
+    """Lista de la página a la que se pueden agregar filas solo con texto."""
+
+    path: str  # p. ej. "components.9.items"
+    label: str
+    rows: int
+    max_rows: int | None
+    fields: tuple[SchemaField, ...]  # campos de texto de una fila nueva
+
+
+@dataclass(frozen=True)
+class ComponentOption:
+    """Componente del catálogo que se puede crear solo con texto (páginas sin plantilla)."""
+
+    type: str
+    label: str
+    fields: tuple[SchemaField, ...]
+
+
+@dataclass(frozen=True)
+class PageTexts:
+    texts: list[TextField]
+    lists: list[ListField] = field(default_factory=list)
+    template_locked: bool = True
+    components: list[ComponentOption] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

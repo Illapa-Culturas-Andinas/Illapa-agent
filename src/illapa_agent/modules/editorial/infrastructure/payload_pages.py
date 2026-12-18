@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 import httpx
@@ -42,10 +43,14 @@ class PayloadPagesRepository:
     y se escribe con `depth=0` (relaciones como ids) para devolver el documento tal cual.
     """
 
+    # El esquema solo cambia con un despliegue del CMS: se reutiliza unos minutos.
+    SCHEMA_TTL_SECONDS = 300.0
+
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._client = client or httpx.AsyncClient(
             base_url=settings.cms_base_url, timeout=settings.cms_timeout_seconds
         )
+        self._schema: tuple[float, dict[str, Any]] | None = None
 
     @staticmethod
     def _auth(token: str) -> dict[str, str]:
@@ -92,6 +97,17 @@ class PayloadPagesRepository:
         await self._check(response, token)
         doc = response.json()
         return Page(summary=_summary(doc), document=doc, updated_at=doc.get("updatedAt"))
+
+    async def get_schema(self, *, token: str) -> dict[str, Any]:
+        if self._schema and time.monotonic() - self._schema[0] < self.SCHEMA_TTL_SECONDS:
+            return self._schema[1]
+        response = await self._client.get("/api/assistant/schema", headers=self._auth(token))
+        if response.status_code == 401:
+            raise CmsUnauthorized(_errors(response))
+        response.raise_for_status()
+        schema: dict[str, Any] = response.json()
+        self._schema = (time.monotonic(), schema)
+        return schema
 
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         response = await self._client.patch(

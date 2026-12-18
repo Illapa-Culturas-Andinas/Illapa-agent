@@ -6,61 +6,25 @@ Sin la variable, se omiten.
 """
 
 import asyncio
-import os
 import uuid
-from collections.abc import AsyncIterator, Iterator
 from typing import Any, cast
 
 import psycopg
 import pytest
 from langchain_core.messages import HumanMessage
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
-from psycopg_pool import AsyncConnectionPool
 
 from illapa_agent.orchestrator import build_orchestrator
 from illapa_agent.persistence import ConversationNotFound, Persistence
-from illapa_agent.persistence.store import CONNECTION_KWARGS
 from illapa_agent.shared.config import Settings
 from illapa_agent.shared.module import ModuleContext
 from tests.conftest import EchoModule, StubLLM
+from tests.integration.conftest import ADMIN_URL, open_persistence_at
 
-ADMIN_URL = os.environ.get("ILLAPA_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="ILLAPA_TEST_DATABASE_URL no definida")
 
 EDITOR = 1
 OTHER_EDITOR = 2
-
-
-@pytest.fixture
-def database_url() -> Iterator[str]:
-    assert ADMIN_URL
-    name = f"illapa_agent_test_{uuid.uuid4().hex[:12]}"
-    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    try:
-        yield make_conninfo(ADMIN_URL, dbname=name)
-    finally:
-        with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
-
-
-async def _open(url: str) -> Persistence:
-    pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
-        url, min_size=1, max_size=4, kwargs=CONNECTION_KWARGS, open=False
-    )
-    await pool.open(wait=True)
-    return Persistence(pool)
-
-
-@pytest.fixture
-async def persistence(database_url: str) -> AsyncIterator[Persistence]:
-    p = await _open(database_url)
-    await p.setup()
-    try:
-        yield p
-    finally:
-        await p.pool.close()
 
 
 def _app(p: Persistence, settings: Settings) -> Any:
@@ -130,7 +94,7 @@ async def test_la_conversacion_continua_tras_reabrir_la_conexion(
     await persistence.pool.close()
 
     # Otro proceso (nuevo pool, nuevo grafo) retoma la misma conversación desde la base.
-    reopened = await _open(database_url)
+    reopened = await open_persistence_at(database_url)
     try:
         config = await reopened.config_for(str(thread.thread_id), EDITOR)
         app = _app(reopened, settings)

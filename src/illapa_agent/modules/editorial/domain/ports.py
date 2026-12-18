@@ -12,6 +12,10 @@ class PagesRepository(Protocol):
         """Última versión de la página, incluido su borrador si lo tiene."""
         ...
 
+    async def get_schema(self, *, token: str) -> dict[str, Any]:
+        """Esquema de las páginas (`GET /api/assistant/schema` del CMS)."""
+        ...
+
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         """Guarda `changes` como borrador: la versión publicada no cambia."""
         ...

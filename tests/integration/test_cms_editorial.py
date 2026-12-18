@@ -67,7 +67,8 @@ async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
     page_id = pages[0].id
 
     before = await _published(client, token, page_id)
-    _, texts = await editor.read_texts(page_id, token=token)
+    _, page_texts = await editor.read_texts(page_id, token=token)
+    texts = page_texts.texts
     faq = next(t for t in texts if t.path.endswith(".answer"))
     assert any(t.path == "title" for t in texts)
     assert not any(t.path in {"slug", "path"} or t.path.endswith(".url") for t in texts)
@@ -79,7 +80,7 @@ async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
     assert saved.summary.status == "draft"
 
     _, after = await editor.read_texts(page_id, token=token)
-    assert next(t for t in after if t.path == faq.path).value == new_answer
+    assert next(t for t in after.texts if t.path == faq.path).value == new_answer
     # Lo publicado sigue igual hasta que una persona publique el borrador.
     published = await _published(client, token, page_id)
     assert published["_status"] == "published"
@@ -91,6 +92,60 @@ async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
 
     # Restaura el texto original (sigue siendo borrador).
     await editor.update_texts(page_id, [TextEdit(faq.path, new_answer, faq.value)], token=token)
+
+
+async def _draft(client: httpx.AsyncClient, token: str, page_id: int) -> dict[str, Any]:
+    response = await client.get(
+        f"/api/pages/{page_id}",
+        params={"depth": 0, "draft": "true"},
+        headers={"Authorization": f"JWT {token}"},
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+async def test_completa_vacios_y_agrega_filas_en_el_borrador(
+    session: tuple[httpx.AsyncClient, str, list[int]],
+) -> None:
+    client, token, _ = session
+    editor = _editor(client)
+    [page, *_] = await editor.search("Salkantay", token=token)
+    published_before = await _published(client, token, page.id)
+    draft_before = await _draft(client, token, page.id)
+    try:
+        _, texts = await editor.read_texts(page.id, token=token)
+        empty = next(t for t in texts.texts if not t.value and ".days." in t.path)
+        faq = next(item for item in texts.lists if item.fields[0].name == "question")
+        days = next(item for item in texts.lists if item.path.endswith(".days"))
+
+        await editor.update_texts(
+            page.id, [TextEdit(empty.path, "", "Texto de prueba del agente.")], token=token
+        )
+        await editor.add_rows(
+            page.id,
+            faq.path,
+            [{"question": "¿Pregunta de prueba?", "answer": "Respuesta de prueba."}],
+            token=token,
+        )
+        await editor.add_rows(page.id, days.path, [{"title": "Día de prueba"}], token=token)
+
+        _, after = await editor.read_texts(page.id, token=token)
+        values = {t.path: t.value for t in after.texts}
+        assert values[empty.path] == "Texto de prueba del agente."
+        assert values[f"{faq.path}.{faq.rows}.question"] == "¿Pregunta de prueba?"
+        assert values[f"{days.path}.{days.rows}.title"] == "Día de prueba"
+        # El CMS validó y guardó las filas (con ids propios) sin publicarlas.
+        assert await _published(client, token, page.id) == published_before
+        with pytest.raises(EditRejected, match="plantilla"):
+            await editor.add_component(page.id, "faq", {"heading": "x"}, token=token)
+    finally:
+        restore = await client.patch(
+            f"/api/pages/{page.id}",
+            params={"draft": "true"},
+            json={"components": draft_before["components"], "_status": "draft"},
+            headers={"Authorization": f"JWT {token}"},
+        )
+        restore.raise_for_status()
 
 
 async def test_el_editor_no_ve_paginas_de_otros_sitios(

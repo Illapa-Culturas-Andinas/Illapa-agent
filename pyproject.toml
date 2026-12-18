@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.168.3",
     "httpx>=0.29.0",
     "langchain>=1.5.3",
     "langchain-anthropic>=1.9.0",
@@ -17,11 +18,13 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
 illapa-agent = "illapa_agent:main"
 illapa-agent-migrate = "illapa_agent.entrypoints.migrate:main"
+illapa-agent-serve = "illapa_agent.entrypoints.http:main"
 
 [build-system]
 requires = ["uv_build>=0.9.29,<0.10.0"]

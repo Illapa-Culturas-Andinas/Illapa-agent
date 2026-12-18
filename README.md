@@ -59,7 +59,7 @@ El equipo de ventas y marketing escribe los textos en el CMS; el agente los corr
 Herramientas, sobre la colección `pages` de Payload:
 
 - `search_pages`: busca páginas por título.
-- `read_page_texts`: lista los textos editables de una página (incluido su borrador) con su ruta, su nombre y su límite de caracteres. Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y el texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras e ids no se tocan.
+- `read_page_texts`: lista los textos editables de una página (incluido su borrador) con su ruta, su nombre y su límite de caracteres. Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y el texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras e ids no se tocan. El resumen y el título y la descripción SEO se listan siempre, aunque estén vacíos, para que el agente pueda redactarlos.
 - `update_page_texts`: guarda los textos aprobados **como borrador** (`?draft=true`); lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Respeta los límites del CMS (título SEO 70, descripción SEO 170, resumen 300).
 
 El agente actúa **con la sesión del editor**: el token de sesión del CMS llega en el contexto de cada llamada y el CMS aplica sus permisos (un editor solo ve y edita las páginas de sus sitios). El token no se guarda en los checkpoints.

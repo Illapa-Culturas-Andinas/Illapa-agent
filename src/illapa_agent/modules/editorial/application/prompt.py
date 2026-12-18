@@ -15,6 +15,9 @@ aparecen pronto, sobre todo en títulos, primer párrafo y SEO.
    - Título SEO de hasta 60 caracteres (máximo 70) y descripción SEO de 140 a 160 \
 (máximo 170), específicos y que inviten al clic. Nunca superes los límites que indica \
 cada campo.
+   - Si el título SEO, la descripción SEO o el resumen están vacíos (aparecen con \
+«(vacío)»), propón uno redactado a partir del contenido de la página: es de lo que más \
+pesa en los buscadores. Al guardarlo, el texto actual es "" (vacío).
    - Títulos y entradillas que describen lo que hay debajo; preguntas frecuentes que \
 responden de forma directa en la primera frase.
    - Sin relleno de palabras clave ni frases genéricas («experiencia inolvidable», \

@@ -59,6 +59,14 @@ MAX_LENGTH_BY_PATH: dict[tuple[str, ...], int] = {
 }
 MAX_LENGTH_BY_FIELD: dict[str, int] = {"badge": 24}
 
+# Campos de resumen y SEO que se listan siempre, aunque estén vacíos o la página aún no los
+# tenga: el agente puede redactarlos desde cero (son los que más pesan en los buscadores).
+SUMMARY_FIELDS: dict[tuple[str, ...], str] = {
+    ("excerpt",): "Resumen",
+    ("seo", "title"): "SEO > Título para buscadores",
+    ("seo", "description"): "SEO > Descripción para buscadores",
+}
+
 # Subárboles que no son contenido de la página.
 SKIPPED_KEYS = {"version", "site", "template", "category", "topics", "image", "media"}
 
@@ -97,6 +105,9 @@ def _max_length(path: Path) -> int | None:
 
 
 def _label(document: dict[str, Any], path: Path) -> str:
+    summary = SUMMARY_FIELDS.get(tuple(str(p) for p in path))
+    if summary:
+        return summary
     parts: list[str] = []
     node: Any = document
     in_rich_text = False
@@ -129,7 +140,11 @@ def _label(document: dict[str, Any], path: Path) -> str:
 
 
 def extract_texts(document: dict[str, Any]) -> list[TextField]:
-    """Textos editables no vacíos, en el orden en que aparecen en la página."""
+    """Textos editables, en el orden en que aparecen en la página.
+
+    Los textos vacíos se omiten, salvo los de `SUMMARY_FIELDS`, que se listan siempre (con
+    valor "" si están vacíos o no existen) para poder redactarlos.
+    """
     found: list[TextField] = []
 
     def walk(node: Any, path: Path) -> None:
@@ -155,6 +170,17 @@ def extract_texts(document: dict[str, Any]) -> list[TextField]:
                 walk(value, (*path, index))
 
     walk(document, ())
+    listed = {f.path for f in found}
+    for path, label in SUMMARY_FIELDS.items():
+        if path_to_str(path) not in listed:
+            found.append(
+                TextField(
+                    path=path_to_str(path),
+                    label=f"{label} (vacío)",
+                    value="",
+                    max_length=_max_length(path),
+                )
+            )
     return found
 
 
@@ -193,6 +219,9 @@ def apply_edits(document: dict[str, Any], edits: list[TextEdit]) -> tuple[dict[s
             )
         parent: Any = updated
         for step in parsed[:-1]:
+            # Un grupo aún sin datos (p. ej. `seo` nulo) se crea al escribir su primer campo.
+            if isinstance(step, str) and not isinstance(parent.get(step), dict | list):
+                parent[step] = {}
             parent = parent[step]
         parent[parsed[-1]] = new
         touched.add(str(parsed[0]))

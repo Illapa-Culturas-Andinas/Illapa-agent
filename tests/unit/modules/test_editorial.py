@@ -182,6 +182,43 @@ def test_rechaza_ediciones_invalidas(edit: TextEdit, reason: str) -> None:
         apply_edits(page_document(), [edit])
 
 
+@pytest.mark.parametrize(
+    "seo",
+    [None, {}, {"title": None, "description": "", "noindex": True}],
+    ids=["seo-nulo", "seo-sin-campos", "seo-vacio"],
+)
+def test_lista_y_llena_resumen_y_seo_vacios(seo: Any) -> None:
+    doc = page_document()
+    doc["seo"] = seo
+    del doc["excerpt"]
+    doc["components"][1]["kicker"] = ""  # otros campos vacíos siguen sin listarse
+
+    texts = {t.path: t for t in extract_texts(doc)}
+    for path in ("excerpt", "seo.title", "seo.description"):
+        assert texts[path].value == "" and texts[path].label.endswith("(vacío)")
+    assert texts["seo.title"].max_length == 70
+    assert "components.1.kicker" not in texts
+
+    updated, touched = apply_edits(
+        doc,
+        [
+            TextEdit("seo.title", "", "Tour al Valle Sagrado en 1 día"),
+            TextEdit("seo.description", "", "Pisac, Ollantaytambo y Chinchero en un día."),
+            TextEdit("excerpt", "", "Un día por el Valle Sagrado de los Incas."),
+        ],
+    )
+    assert touched == {"seo", "excerpt"}
+    assert updated["seo"]["title"] == "Tour al Valle Sagrado en 1 día"
+    assert updated["seo"]["description"].startswith("Pisac")
+    assert updated["excerpt"] == "Un día por el Valle Sagrado de los Incas."
+    if seo and "noindex" in seo:
+        assert updated["seo"]["noindex"] is True
+    with pytest.raises(EditRejected, match="máximo es 70"):
+        apply_edits(doc, [TextEdit("seo.title", "", "x" * 71)])
+    with pytest.raises(EditRejected, match="cambió"):
+        apply_edits(doc, [TextEdit("seo.title", "Otro", "Nuevo")])
+
+
 def test_rechaza_lote_vacio_o_con_rutas_repetidas() -> None:
     with pytest.raises(EditRejected):
         apply_edits(page_document(), [])

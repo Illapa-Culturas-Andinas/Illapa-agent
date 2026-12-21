@@ -103,6 +103,16 @@ En el CMS, `ASSISTANT_URL=http://<host del agente>:8100` (sin la variable, el ch
 
 Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo, 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
 
+### Imagen Docker
+
+```bash
+docker build -t illapa-agent .
+docker run --rm -e ILLAPA_DATABASE_URL=... illapa-agent illapa-agent-migrate   # antes del primer arranque y tras actualizar
+docker run -d -e ILLAPA_DATABASE_URL=... -e ILLAPA_CMS_BASE_URL=http://cms:3001 -e ANTHROPIC_API_KEY=... illapa-agent
+```
+
+Corre con un usuario sin privilegios, escucha en el puerto 8100 del contenedor (no lo publique) y declara su comprobación de salud (`/v1/health`).
+
 ## Persistencia
 
 Las conversaciones se guardan en **PostgreSQL 17**, el mismo servidor que usa el CMS (`Pagina-Illapa`), pero en una **base propia** (`illapa_agent`) con su propio rol, como hace la API de la plataforma: el agente no lee ni escribe la base del CMS.

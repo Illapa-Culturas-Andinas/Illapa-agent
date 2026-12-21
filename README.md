@@ -11,12 +11,14 @@ src/illapa_agent/
 ├── orchestrator/         # Grafo raíz: router → subgrafo del módulo → END
 ├── modules/              # Módulos de negocio, independientes entre sí
 │   ├── catalog/          # Tours, destinos y experiencias (Payload CMS)
+│   ├── editorial/        # Corrige y mejora (SEO) los textos de las páginas del CMS
 │   └── knowledge/        # Cultura andina / artículos (base para RAG)
 │       ├── module.py         # Implementa AgentModule; arma el subgrafo (create_agent)
 │       ├── infrastructure/   # Adaptadores: CMS, vector store, APIs externas
 │       ├── application/      # Herramientas (tools) y casos de uso
 │       └── domain/           # Modelos y puertos (Protocol)
-└── shared/               # Núcleo compartido: config, LLM, estado, logging, contrato
+├── persistence/          # PostgreSQL: checkpoints y dueño de cada conversación
+└── shared/               # Núcleo compartido: config, LLM, estado, contexto, logging, contrato
 ```
 
 Flujo: el `Router` clasifica el último mensaje (salida estructurada) y deriva al subgrafo del módulo, o al nodo `general` si ninguno aplica. Cada módulo es un agente ReAct (`langchain.agents.create_agent`) con sus propias herramientas.
@@ -50,6 +52,89 @@ uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 
 El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`). Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
+## Editor de contenidos (`editorial`)
+
+El equipo de ventas y marketing escribe los textos en el CMS; el agente los corrige (ortografía, gramática, claridad) y los mejora para SEO sin inventar datos ni quitar la experiencia del autor. El prompt está fijo en `modules/editorial/application/prompt.py`.
+
+Herramientas, sobre la colección `pages` de Payload. Los campos salen del esquema que publica el CMS (`GET /api/assistant/schema`, derivado de su configuración), así que el agente ve todo lo que hay, también lo vacío, sin copiar la definición del CMS:
+
+- `search_pages`: busca páginas por título.
+- `read_page_texts`: lee una página (incluido su borrador) y devuelve:
+  - todos sus textos de prosa con su ruta, su nombre y su límite de caracteres, **también los vacíos** de cualquier componente (la respuesta de una pregunta frecuente, la descripción de un día, el SEO, el resumen...). Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras, altitudes e ids no se tocan;
+  - las listas a las que se pueden agregar filas (preguntas frecuentes, días de itinerario, elementos de una lista, incluye / no incluye...) con sus campos y cuántas filas admiten;
+  - si la página **no** usa plantilla, los componentes que se pueden agregar. Con plantilla, los componentes los fija la plantilla y solo se completan.
+- `update_page_texts`: guarda textos corregidos, mejorados o redactados (también en campos vacíos).
+- `add_page_items`: agrega filas al final de una lista (una pregunta frecuente, un día de itinerario...).
+- `add_page_component`: agrega un componente al final de una página sin plantilla. Solo se ofrecen los que tienen sentido con texto (texto, lista, itinerario, incluye / no incluye, preguntas frecuentes, tabla); los que dependen de imágenes, enlaces, cifras o coordenadas (portada, galería, imagen, vídeo, mapa, datos del tour) no.
+
+Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
+
+El agente actúa **con la sesión del editor**: el token de sesión del CMS llega en el contexto de cada llamada y el CMS aplica sus permisos (un editor solo ve y edita las páginas de sus sitios). El token no se guarda en los checkpoints.
+
+```python
+from illapa_agent.shared.context import AgentContext
+
+await graph.ainvoke(
+    {"messages": [...]},
+    await persistence.config_for(thread_id, user_id),
+    context=AgentContext(cms_token=token_del_editor, user_id=user_id),
+)
+```
+
+En local, `ILLAPA_CMS_TOKEN=<token de POST /api/users/login> uv run illapa-agent`.
+
+## Chat en el panel del CMS (API HTTP)
+
+Vendedores y marketeros usan el agente desde el CMS: menú **Asistente** (`/admin/asistente`) o el botón **Revisar con el asistente** de cada página, que abre el chat con esa página como contexto. El navegador habla solo con el CMS; el servidor del CMS reenvía cada petición al agente con la sesión del editor.
+
+```bash
+uv run illapa-agent-serve     # API en ILLAPA_HTTP_HOST:ILLAPA_HTTP_PORT (127.0.0.1:8100)
+```
+
+En el CMS, `ASSISTANT_URL=http://<host del agente>:8100` (sin la variable, el chat aparece desactivado). Requiere `ILLAPA_DATABASE_URL` y `ILLAPA_CMS_BASE_URL`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /v1/health` | Estado. |
+| `GET /v1/conversations` | Conversaciones del editor (las 30 últimas, con su primer mensaje). |
+| `POST /v1/conversations` | Nueva conversación (201). |
+| `GET /v1/conversations/{id}/messages` | Mensajes visibles (los del editor y las respuestas; no las herramientas). |
+| `POST /v1/conversations/{id}/messages` | `{"text": "...", "pageId": 9}` → respuesta del agente y `saved` (si guardó un borrador). |
+
+Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo, 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
+
+## Persistencia
+
+Las conversaciones se guardan en **PostgreSQL 17**, el mismo servidor que usa el CMS (`Pagina-Illapa`), pero en una **base propia** (`illapa_agent`) con su propio rol, como hace la API de la plataforma: el agente no lee ni escribe la base del CMS.
+
+- **Checkpoints** (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`): estado de cada conversación, del checkpointer `AsyncPostgresSaver` de LangGraph.
+- **`agent_threads`**: `thread_id` (uuid) de cada conversación, `user_id` (el `users.id` del editor en el CMS) y `created_at`. No hay clave foránea porque el usuario vive en otra base.
+
+```bash
+DB_AGENT_PASSWORD=... psql -h <host> -U postgres -d postgres -f infrastructure/database/roles.sql
+uv run illapa-agent-migrate   # crea o actualiza el esquema; idempotente
+```
+
+```python
+from illapa_agent.persistence import ConversationNotFound, open_persistence
+
+async with open_persistence(settings) as persistence:
+    graph = build_orchestrator(ctx, modules, checkpointer=persistence.checkpointer)
+    thread = await persistence.start_conversation(user_id=editor_id)
+    config = await persistence.config_for(thread.thread_id, editor_id)  # valida el dueño
+    await graph.ainvoke({"messages": [...]}, config)
+    await persistence.threads.list_for_user(editor_id)
+    await persistence.delete_conversation(thread.thread_id, editor_id)  # y sus checkpoints
+```
+
+`config_for` y `delete_conversation` lanzan `ConversationNotFound` si la conversación no existe o es de otro usuario.
+
+Las pruebas de integración usan un PostgreSQL real; crean y borran una base por prueba:
+
+```bash
+ILLAPA_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/postgres uv run pytest
+```
+
 ## Calidad
 
 ```bash
@@ -63,4 +148,7 @@ uv run lint-imports
 
 - `knowledge`: sustituir `InMemoryKnowledgeRetriever` por un retriever real (p. ej. pgvector sobre `articles`).
 - `catalog`: confirmar con el equipo del CMS el filtro por sitio (`where[site][equals]`) y la autenticación por API key de solo lectura.
-- Checkpointer persistente (Postgres) para despliegues fuera de LangGraph Platform.
+- `editorial`: quitar filas o componentes, y mover filas (hoy solo se agregan al final).
+- Chat: respuestas en streaming (hoy el CMS espera la respuesta completa, hasta 5 minutos).
+- `editorial`: aprobación de cambios con interrupción de LangGraph (hoy la pide el prompt; el resultado siempre queda como borrador), y el prompt editable desde el CMS.
+- `editorial`: el texto enriquecido se edita por fragmentos (cada tramo con su formato); una frase con negrita en medio son varios campos.

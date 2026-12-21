@@ -1,0 +1,2066 @@
+{
+ "page": [
+  {
+   "name": "title",
+   "type": "text",
+   "label": {
+    "es": "Título",
+    "en": "Title",
+    "pt": "Título"
+   },
+   "required": true
+  },
+  {
+   "name": "template",
+   "type": "other"
+  },
+  {
+   "name": "components",
+   "type": "blocks",
+   "label": {
+    "es": "Componentes",
+    "en": "Components",
+    "pt": "Componentes"
+   },
+   "blocks": [
+    "hero",
+    "rich-text",
+    "stats",
+    "logos",
+    "features",
+    "page-cards",
+    "cta",
+    "tour-facts",
+    "list",
+    "itinerary",
+    "includes",
+    "gallery",
+    "faq",
+    "image",
+    "contact",
+    "testimonials",
+    "pricing",
+    "map",
+    "video",
+    "table",
+    "data-list",
+    "team"
+   ]
+  },
+  {
+   "name": "excerpt",
+   "type": "textarea",
+   "label": {
+    "es": "Resumen",
+    "en": "Excerpt",
+    "pt": "Resumo"
+   },
+   "maxLength": 300
+  },
+  {
+   "name": "image",
+   "type": "other"
+  },
+  {
+   "name": "byline",
+   "type": "group",
+   "label": {
+    "es": "Autoría",
+    "en": "Byline",
+    "pt": "Autoria"
+   },
+   "fields": [
+    {
+     "name": "author",
+     "type": "text",
+     "label": {
+      "es": "Autor",
+      "en": "Author",
+      "pt": "Autor"
+     }
+    },
+    {
+     "name": "role",
+     "type": "text",
+     "label": {
+      "es": "Cargo o especialidad",
+      "en": "Role or expertise",
+      "pt": "Cargo ou especialidade"
+     }
+    },
+    {
+     "name": "reviewedAt",
+     "type": "other"
+    }
+   ]
+  },
+  {
+   "name": "seo",
+   "type": "group",
+   "fields": [
+    {
+     "name": "title",
+     "type": "text",
+     "label": {
+      "es": "Título para buscadores",
+      "en": "Search title",
+      "pt": "Título para buscadores"
+     },
+     "maxLength": 70
+    },
+    {
+     "name": "description",
+     "type": "textarea",
+     "label": {
+      "es": "Descripción para buscadores",
+      "en": "Search description",
+      "pt": "Descrição para buscadores"
+     },
+     "maxLength": 170
+    },
+    {
+     "name": "noindex",
+     "type": "other"
+    }
+   ]
+  },
+  {
+   "name": "site",
+   "type": "other",
+   "required": true
+  },
+  {
+   "name": "home",
+   "type": "other"
+  },
+  {
+   "name": "category",
+   "type": "other"
+  },
+  {
+   "name": "categoryIndex",
+   "type": "other"
+  },
+  {
+   "name": "topics",
+   "type": "other"
+  },
+  {
+   "name": "slug",
+   "type": "text"
+  },
+  {
+   "name": "path",
+   "type": "text",
+   "label": {
+    "es": "Ruta pública",
+    "en": "Public path",
+    "pt": "Caminho público"
+   }
+  },
+  {
+   "name": "reviewRequested",
+   "type": "other"
+  },
+  {
+   "name": "translationKey",
+   "type": "text"
+  },
+  {
+   "name": "publishedAt",
+   "type": "other"
+  },
+  {
+   "name": "updatedAt",
+   "type": "other"
+  },
+  {
+   "name": "createdAt",
+   "type": "other"
+  },
+  {
+   "name": "deletedAt",
+   "type": "other"
+  },
+  {
+   "name": "_status",
+   "type": "other"
+  }
+ ],
+ "components": {
+  "hero": {
+   "label": {
+    "es": "Portada",
+    "en": "Hero",
+    "pt": "Capa"
+   },
+   "fields": [
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Texto",
+      "en": "Text",
+      "pt": "Texto"
+     }
+    },
+    {
+     "name": "image",
+     "type": "other"
+    },
+    {
+     "name": "buttons",
+     "type": "array",
+     "label": {
+      "es": "Botones",
+      "en": "Buttons",
+      "pt": "Botões"
+     },
+     "maxRows": 3,
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Label",
+        "pt": "Texto"
+       },
+       "required": true
+      },
+      {
+       "name": "url",
+       "type": "text",
+       "label": {
+        "es": "Enlace",
+        "en": "Link",
+        "pt": "Link"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "rich-text": {
+   "label": {
+    "es": "Texto",
+    "en": "Text",
+    "pt": "Texto"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "body",
+     "type": "richText",
+     "label": {
+      "es": "Contenido",
+      "en": "Content",
+      "pt": "Conteúdo"
+     }
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "stats": {
+   "label": {
+    "es": "Cifras",
+    "en": "Stats",
+    "pt": "Números"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Cifras",
+      "en": "Stats",
+      "pt": "Números"
+     },
+     "maxRows": 8,
+     "fields": [
+      {
+       "name": "value",
+       "type": "text",
+       "label": {
+        "es": "Valor",
+        "en": "Value",
+        "pt": "Valor"
+       },
+       "required": true
+      },
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Etiqueta",
+        "en": "Label",
+        "pt": "Rótulo"
+       },
+       "required": true
+      },
+      {
+       "name": "icon",
+       "type": "other"
+      },
+      {
+       "name": "text",
+       "type": "text",
+       "label": {
+        "es": "Descripción",
+        "en": "Description",
+        "pt": "Descrição"
+       }
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "logos": {
+   "label": {
+    "es": "Logotipos",
+    "en": "Logos",
+    "pt": "Logotipos"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Logotipos",
+      "en": "Logos",
+      "pt": "Logotipos"
+     },
+     "maxRows": 24,
+     "fields": [
+      {
+       "name": "name",
+       "type": "text",
+       "label": {
+        "es": "Nombre",
+        "en": "Name",
+        "pt": "Nome"
+       },
+       "required": true
+      },
+      {
+       "name": "image",
+       "type": "other"
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "features": {
+   "label": {
+    "es": "Destacados",
+    "en": "Features",
+    "pt": "Destaques"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Introducción",
+      "en": "Intro",
+      "pt": "Introdução"
+     }
+    },
+    {
+     "name": "style",
+     "type": "other",
+     "required": true
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Destacados",
+      "en": "Features",
+      "pt": "Destaques"
+     },
+     "maxRows": 12,
+     "fields": [
+      {
+       "name": "title",
+       "type": "text",
+       "label": {
+        "es": "Título",
+        "en": "Title",
+        "pt": "Título"
+       },
+       "required": true
+      },
+      {
+       "name": "text",
+       "type": "textarea",
+       "label": {
+        "es": "Texto",
+        "en": "Text",
+        "pt": "Texto"
+       }
+      },
+      {
+       "name": "image",
+       "type": "other"
+      },
+      {
+       "name": "link",
+       "type": "group",
+       "label": {
+        "es": "Enlace (opcional)",
+        "en": "Link (optional)",
+        "pt": "Link (opcional)"
+       },
+       "fields": [
+        {
+         "name": "label",
+         "type": "text",
+         "label": {
+          "es": "Texto",
+          "en": "Label",
+          "pt": "Texto"
+         }
+        },
+        {
+         "name": "url",
+         "type": "text",
+         "label": {
+          "es": "Enlace",
+          "en": "Link",
+          "pt": "Link"
+         }
+        }
+       ]
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "page-cards": {
+   "label": {
+    "es": "Tarjetas de páginas",
+    "en": "Page cards",
+    "pt": "Cartões de páginas"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Introducción",
+      "en": "Intro",
+      "pt": "Introdução"
+     }
+    },
+    {
+     "name": "style",
+     "type": "other",
+     "required": true
+    },
+    {
+     "name": "layout",
+     "type": "other",
+     "required": true
+    },
+    {
+     "name": "badge",
+     "type": "text",
+     "label": {
+      "es": "Etiqueta de las tarjetas",
+      "en": "Card badge",
+      "pt": "Etiqueta dos cartões"
+     },
+     "maxLength": 24
+    },
+    {
+     "name": "source",
+     "type": "other",
+     "required": true
+    },
+    {
+     "name": "autoFrom",
+     "type": "other"
+    },
+    {
+     "name": "autoCategory",
+     "type": "other"
+    },
+    {
+     "name": "autoTemplate",
+     "type": "other"
+    },
+    {
+     "name": "autoLimit",
+     "type": "other"
+    },
+    {
+     "name": "pages",
+     "type": "other"
+    },
+    {
+     "name": "more",
+     "type": "group",
+     "label": {
+      "es": "Enlace «ver todos» (opcional)",
+      "en": "\"View all\" link (optional)",
+      "pt": "Link «ver todos» (opcional)"
+     },
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Label",
+        "pt": "Texto"
+       }
+      },
+      {
+       "name": "url",
+       "type": "text",
+       "label": {
+        "es": "Enlace",
+        "en": "Link",
+        "pt": "Link"
+       }
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "cta": {
+   "label": {
+    "es": "Llamada a la acción",
+    "en": "Call to action",
+    "pt": "Chamada para ação"
+   },
+   "fields": [
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Texto",
+      "en": "Text",
+      "pt": "Texto"
+     }
+    },
+    {
+     "name": "button",
+     "type": "group",
+     "label": {
+      "es": "Botón",
+      "en": "Button",
+      "pt": "Botão"
+     },
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Label",
+        "pt": "Texto"
+       }
+      },
+      {
+       "name": "url",
+       "type": "text",
+       "label": {
+        "es": "Enlace",
+        "en": "Link",
+        "pt": "Link"
+       }
+      }
+     ]
+    },
+    {
+     "name": "image",
+     "type": "other"
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "tour-facts": {
+   "label": {
+    "es": "Datos del tour",
+    "en": "Tour facts",
+    "pt": "Dados do passeio"
+   },
+   "fields": [
+    {
+     "name": "days",
+     "type": "other"
+    },
+    {
+     "name": "nights",
+     "type": "other"
+    },
+    {
+     "name": "priceFrom",
+     "type": "other"
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "label": {
+      "es": "Moneda",
+      "en": "Currency",
+      "pt": "Moeda"
+     },
+     "maxLength": 3
+    },
+    {
+     "name": "groupSize",
+     "type": "text",
+     "label": {
+      "es": "Tamaño del grupo",
+      "en": "Group size",
+      "pt": "Tamanho do grupo"
+     }
+    },
+    {
+     "name": "maxAltitude",
+     "type": "text",
+     "label": {
+      "es": "Altitud máxima",
+      "en": "Max altitude",
+      "pt": "Altitude máxima"
+     }
+    },
+    {
+     "name": "difficulty",
+     "type": "text",
+     "label": {
+      "es": "Dificultad",
+      "en": "Difficulty",
+      "pt": "Dificuldade"
+     }
+    },
+    {
+     "name": "route",
+     "type": "text",
+     "label": {
+      "es": "Recorrido",
+      "en": "Route",
+      "pt": "Roteiro"
+     }
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "list": {
+   "label": {
+    "es": "Lista",
+    "en": "List",
+    "pt": "Lista"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Elementos",
+      "en": "Items",
+      "pt": "Itens"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "text",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Text",
+        "pt": "Texto"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "itinerary": {
+   "label": {
+    "es": "Itinerario",
+    "en": "Itinerary",
+    "pt": "Itinerário"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "days",
+     "type": "array",
+     "label": {
+      "es": "Días",
+      "en": "Days",
+      "pt": "Dias"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "title",
+       "type": "text",
+       "label": {
+        "es": "Título del día",
+        "en": "Day title",
+        "pt": "Título do dia"
+       },
+       "required": true
+      },
+      {
+       "name": "summary",
+       "type": "text",
+       "label": {
+        "es": "Resumen",
+        "en": "Summary",
+        "pt": "Resumo"
+       }
+      },
+      {
+       "name": "description",
+       "type": "textarea",
+       "label": {
+        "es": "Descripción",
+        "en": "Description",
+        "pt": "Descrição"
+       }
+      },
+      {
+       "name": "meals",
+       "type": "text",
+       "label": {
+        "es": "Comidas",
+        "en": "Meals",
+        "pt": "Refeições"
+       }
+      },
+      {
+       "name": "accommodation",
+       "type": "text",
+       "label": {
+        "es": "Alojamiento",
+        "en": "Accommodation",
+        "pt": "Hospedagem"
+       }
+      },
+      {
+       "name": "altitude",
+       "type": "text",
+       "label": {
+        "es": "Altitud",
+        "en": "Altitude",
+        "pt": "Altitude"
+       }
+      },
+      {
+       "name": "images",
+       "type": "other"
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "includes": {
+   "label": {
+    "es": "Incluye / no incluye",
+    "en": "Included / not included",
+    "pt": "Inclui / não inclui"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Introducción",
+      "en": "Intro",
+      "pt": "Introdução"
+     }
+    },
+    {
+     "name": "included",
+     "type": "array",
+     "label": {
+      "es": "Incluye",
+      "en": "Included",
+      "pt": "Inclui"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "text",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Text",
+        "pt": "Texto"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "excluded",
+     "type": "array",
+     "label": {
+      "es": "No incluye",
+      "en": "Not included",
+      "pt": "Não inclui"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "text",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Text",
+        "pt": "Texto"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "gallery": {
+   "label": {
+    "es": "Galería",
+    "en": "Gallery",
+    "pt": "Galeria"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "images",
+     "type": "other"
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "faq": {
+   "label": {
+    "es": "Preguntas frecuentes",
+    "en": "FAQ",
+    "pt": "Perguntas frequentes"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Preguntas",
+      "en": "Questions",
+      "pt": "Perguntas"
+     },
+     "maxRows": 30,
+     "fields": [
+      {
+       "name": "question",
+       "type": "text",
+       "label": {
+        "es": "Pregunta",
+        "en": "Question",
+        "pt": "Pergunta"
+       },
+       "required": true
+      },
+      {
+       "name": "answer",
+       "type": "textarea",
+       "label": {
+        "es": "Respuesta",
+        "en": "Answer",
+        "pt": "Resposta"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "image": {
+   "label": {
+    "es": "Imagen",
+    "en": "Image",
+    "pt": "Imagem"
+   },
+   "fields": [
+    {
+     "name": "image",
+     "type": "other"
+    },
+    {
+     "name": "caption",
+     "type": "text",
+     "label": {
+      "es": "Pie de imagen",
+      "en": "Caption",
+      "pt": "Legenda"
+     }
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "contact": {
+   "label": {
+    "es": "Contacto",
+    "en": "Contact",
+    "pt": "Contato"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Texto",
+      "en": "Text",
+      "pt": "Texto"
+     }
+    },
+    {
+     "name": "advisorName",
+     "type": "text",
+     "label": {
+      "es": "Asesor",
+      "en": "Advisor",
+      "pt": "Consultor"
+     }
+    },
+    {
+     "name": "advisorRole",
+     "type": "text",
+     "label": {
+      "es": "Cargo",
+      "en": "Role",
+      "pt": "Cargo"
+     }
+    },
+    {
+     "name": "advisorImage",
+     "type": "other"
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "testimonials": {
+   "label": {
+    "es": "Testimonios",
+    "en": "Testimonials",
+    "pt": "Depoimentos"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Introducción",
+      "en": "Intro",
+      "pt": "Introdução"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Testimonios",
+      "en": "Testimonials",
+      "pt": "Depoimentos"
+     },
+     "maxRows": 12,
+     "fields": [
+      {
+       "name": "quote",
+       "type": "textarea",
+       "label": {
+        "es": "Testimonio",
+        "en": "Quote",
+        "pt": "Depoimento"
+       },
+       "required": true
+      },
+      {
+       "name": "author",
+       "type": "text",
+       "label": {
+        "es": "Autor",
+        "en": "Author",
+        "pt": "Autor"
+       },
+       "required": true
+      },
+      {
+       "name": "origin",
+       "type": "text",
+       "label": {
+        "es": "País o ciudad",
+        "en": "Country or city",
+        "pt": "País ou cidade"
+       }
+      },
+      {
+       "name": "rating",
+       "type": "other"
+      },
+      {
+       "name": "image",
+       "type": "other"
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "pricing": {
+   "label": {
+    "es": "Precios",
+    "en": "Pricing",
+    "pt": "Preços"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Texto",
+      "en": "Text",
+      "pt": "Texto"
+     }
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "label": {
+      "es": "Moneda",
+      "en": "Currency",
+      "pt": "Moeda"
+     },
+     "maxLength": 3
+    },
+    {
+     "name": "rows",
+     "type": "array",
+     "label": {
+      "es": "Precios",
+      "en": "Prices",
+      "pt": "Preços"
+     },
+     "maxRows": 12,
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Concepto",
+        "en": "Item",
+        "pt": "Item"
+       },
+       "required": true
+      },
+      {
+       "name": "price",
+       "type": "other",
+       "required": true
+      },
+      {
+       "name": "note",
+       "type": "text",
+       "label": {
+        "es": "Nota",
+        "en": "Note",
+        "pt": "Nota"
+       }
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "button",
+     "type": "group",
+     "label": {
+      "es": "Botón de reserva",
+      "en": "Booking button",
+      "pt": "Botão de reserva"
+     },
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Label",
+        "pt": "Texto"
+       }
+      },
+      {
+       "name": "url",
+       "type": "text",
+       "label": {
+        "es": "Enlace",
+        "en": "Link",
+        "pt": "Link"
+       }
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "map": {
+   "label": {
+    "es": "Mapa",
+    "en": "Map",
+    "pt": "Mapa"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "text",
+     "type": "textarea",
+     "label": {
+      "es": "Texto",
+      "en": "Text",
+      "pt": "Texto"
+     }
+    },
+    {
+     "name": "latitude",
+     "type": "other"
+    },
+    {
+     "name": "longitude",
+     "type": "other"
+    },
+    {
+     "name": "zoom",
+     "type": "other"
+    },
+    {
+     "name": "label",
+     "type": "text",
+     "label": {
+      "es": "Nombre del lugar",
+      "en": "Place name",
+      "pt": "Nome do lugar"
+     }
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "video": {
+   "label": {
+    "es": "Vídeo",
+    "en": "Video",
+    "pt": "Vídeo"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "url",
+     "type": "text",
+     "label": {
+      "es": "Dirección del vídeo",
+      "en": "Video address",
+      "pt": "Endereço do vídeo"
+     }
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "label": {
+      "es": "Título descriptivo",
+      "en": "Descriptive title",
+      "pt": "Título descritivo"
+     }
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "table": {
+   "label": {
+    "es": "Tabla",
+    "en": "Table",
+    "pt": "Tabela"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "caption",
+     "type": "text",
+     "label": {
+      "es": "Descripción de la tabla",
+      "en": "Table caption",
+      "pt": "Descrição da tabela"
+     }
+    },
+    {
+     "name": "columns",
+     "type": "array",
+     "label": {
+      "es": "Columnas",
+      "en": "Columns",
+      "pt": "Colunas"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "text",
+       "type": "text",
+       "label": {
+        "es": "Texto",
+        "en": "Text",
+        "pt": "Texto"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "rows",
+     "type": "array",
+     "label": {
+      "es": "Filas",
+      "en": "Rows",
+      "pt": "Linhas"
+     },
+     "maxRows": 40,
+     "fields": [
+      {
+       "name": "cells",
+       "type": "textarea",
+       "label": {
+        "es": "Celdas",
+        "en": "Cells",
+        "pt": "Células"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "data-list": {
+   "label": {
+    "es": "Datos personalizados",
+    "en": "Custom data",
+    "pt": "Dados personalizados"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Datos",
+      "en": "Data",
+      "pt": "Dados"
+     },
+     "maxRows": 30,
+     "fields": [
+      {
+       "name": "label",
+       "type": "text",
+       "label": {
+        "es": "Etiqueta",
+        "en": "Label",
+        "pt": "Rótulo"
+       },
+       "required": true
+      },
+      {
+       "name": "value",
+       "type": "text",
+       "label": {
+        "es": "Valor",
+        "en": "Value",
+        "pt": "Valor"
+       },
+       "required": true
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  },
+  "team": {
+   "label": {
+    "es": "Equipo",
+    "en": "Team",
+    "pt": "Equipe"
+   },
+   "fields": [
+    {
+     "name": "kicker",
+     "type": "text",
+     "label": {
+      "es": "Entradilla",
+      "en": "Kicker",
+      "pt": "Chamada"
+     }
+    },
+    {
+     "name": "heading",
+     "type": "text",
+     "label": {
+      "es": "Título",
+      "en": "Heading",
+      "pt": "Título"
+     }
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "label": {
+      "es": "Personas",
+      "en": "People",
+      "pt": "Pessoas"
+     },
+     "maxRows": 60,
+     "fields": [
+      {
+       "name": "name",
+       "type": "text",
+       "label": {
+        "es": "Nombre",
+        "en": "Name",
+        "pt": "Nome"
+       },
+       "required": true
+      },
+      {
+       "name": "role",
+       "type": "text",
+       "label": {
+        "es": "Cargo",
+        "en": "Role",
+        "pt": "Cargo"
+       }
+      },
+      {
+       "name": "image",
+       "type": "other"
+      },
+      {
+       "name": "id",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "name": "slotId",
+     "type": "text"
+    },
+    {
+     "name": "hidden",
+     "type": "other"
+    },
+    {
+     "name": "id",
+     "type": "text"
+    },
+    {
+     "name": "blockName",
+     "type": "text"
+    }
+   ]
+  }
+ }
+}

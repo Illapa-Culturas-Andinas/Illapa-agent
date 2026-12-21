@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from illapa_agent.orchestrator.router import FALLBACK_ROUTE, Router
+from illapa_agent.shared.context import AgentContext
 from illapa_agent.shared.module import AgentModule, ModuleContext
 from illapa_agent.shared.state import AgentState
 
@@ -21,10 +22,10 @@ def build_orchestrator(
     ctx: ModuleContext,
     modules: Sequence[AgentModule],
     checkpointer: BaseCheckpointSaver | None = None,
-) -> CompiledStateGraph:
+) -> CompiledStateGraph[Any, Any, Any, Any]:
     """Grafo raíz: router -> subgrafo del módulo elegido -> END."""
     llm: BaseChatModel = ctx.llm
-    builder = StateGraph(AgentState)
+    builder = StateGraph(AgentState, context_schema=AgentContext)
     builder.add_node("router", Router(llm, modules))
 
     def general(state: AgentState) -> dict[str, Any]:

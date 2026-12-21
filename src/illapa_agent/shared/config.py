@@ -22,6 +22,16 @@ class Settings(BaseSettings):
     cms_timeout_seconds: float = 10.0
     default_site: str | None = Field(default=None, description="Sitio por mercado (en, es, pt)")
 
+    # Persistencia: base propia del agente en el mismo servidor PostgreSQL 17 que el CMS
+    # (p. ej. postgresql://illapa_agent:<clave>@postgres:5432/illapa_agent).
+    database_url: SecretStr | None = None
+    database_pool_min_size: int = 1
+    database_pool_max_size: int = 10
+
+    # API HTTP que usa el chat del CMS (`uv run illapa-agent-serve`).
+    http_host: str = "127.0.0.1"
+    http_port: int = 8100
+
 
 @lru_cache
 def get_settings() -> Settings:

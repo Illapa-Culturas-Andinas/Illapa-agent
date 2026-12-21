@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
@@ -24,4 +24,4 @@ class AgentModule(Protocol):
     name: str
     description: str
 
-    def build_graph(self, ctx: ModuleContext) -> CompiledStateGraph: ...
+    def build_graph(self, ctx: ModuleContext) -> CompiledStateGraph[Any, Any, Any, Any]: ...

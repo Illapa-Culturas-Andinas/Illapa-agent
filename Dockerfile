@@ -1,6 +1,6 @@
 # Imagen del agente: la API HTTP (`illapa-agent-serve`) que usa la plataforma (ASSISTANT_URL).
 #   docker build -t illapa-agent .
-# Configuración por variables ILLAPA_* (README) y la clave del proveedor del modelo (ANTHROPIC_API_KEY).
+# Configuración por variables ILLAPA_* (README) y la clave del proveedor del modelo (ANTHROPIC_API_KEY u OPENAI_API_KEY).
 # Antes del primer arranque y tras cada actualización: `illapa-agent-migrate` con la misma imagen.
 FROM ghcr.io/astral-sh/uv:0.9.29-python3.12-bookworm-slim AS build
 WORKDIR /app

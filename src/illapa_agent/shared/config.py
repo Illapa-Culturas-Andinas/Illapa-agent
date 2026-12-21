@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,7 +14,9 @@ class Settings(BaseSettings):
 
     # Modelo en formato `proveedor:modelo` (langchain.chat_models.init_chat_model).
     llm_model: str = "anthropic:claude-sonnet-5-5"
-    llm_temperature: float = 0.0
+    # `none` o vacío: no se envía, para los modelos que no la admiten
+    # (p. ej. los de razonamiento de OpenAI).
+    llm_temperature: float | None = 0.0
 
     # Payload CMS (apps/cms). Puerto local 3001.
     cms_base_url: str = "http://localhost:3001"
@@ -31,6 +33,13 @@ class Settings(BaseSettings):
     # API HTTP que usa el chat del CMS (`uv run illapa-agent-serve`).
     http_host: str = "127.0.0.1"
     http_port: int = 8100
+
+    @field_validator("llm_temperature", mode="before")
+    @classmethod
+    def _temperatura_sin_valor(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip().lower() in {"", "none"}:
+            return None
+        return value
 
 
 @lru_cache

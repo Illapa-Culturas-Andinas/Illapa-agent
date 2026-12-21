@@ -44,13 +44,13 @@ El orquestador nunca importa módulos concretos; solo `bootstrap.py` los conoce.
 
 ```bash
 uv sync
-cp .env.example .env          # completar ANTHROPIC_API_KEY y datos del CMS
+cp .env.example .env          # completar la clave del proveedor del modelo y datos del CMS
 
 uv run illapa-agent           # REPL local con memoria en proceso
 uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 ```
 
-El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`). Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
+El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). La temperatura es `ILLAPA_LLM_TEMPERATURE` (0 por defecto); con `none` no se envía, como necesitan los modelos de razonamiento de OpenAI. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
 ## Editor de contenidos (`editorial`)
 
@@ -108,7 +108,7 @@ Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida c
 ```bash
 docker build -t illapa-agent .
 docker run --rm -e ILLAPA_DATABASE_URL=... illapa-agent illapa-agent-migrate   # antes del primer arranque y tras actualizar
-docker run -d -e ILLAPA_DATABASE_URL=... -e ILLAPA_CMS_BASE_URL=http://cms:3001 -e ANTHROPIC_API_KEY=... illapa-agent
+docker run -d -e ILLAPA_DATABASE_URL=... -e ILLAPA_CMS_BASE_URL=http://cms:3001 -e ANTHROPIC_API_KEY=... illapa-agent   # o OPENAI_API_KEY
 ```
 
 Corre con un usuario sin privilegios, escucha en el puerto 8100 del contenedor (no lo publique) y declara su comprobación de salud (`/v1/health`).

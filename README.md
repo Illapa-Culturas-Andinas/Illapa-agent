@@ -67,6 +67,10 @@ Herramientas, sobre la colección `pages` de Payload. Los campos salen del esque
 - `add_page_items`: agrega filas al final de una lista (una pregunta frecuente, un día de itinerario...).
 - `add_page_component`: agrega un componente al final de una página sin plantilla. Solo se ofrecen los que tienen sentido con texto (texto, lista, itinerario, incluye / no incluye, preguntas frecuentes, tabla); los que dependen de imágenes, enlaces, cifras o coordenadas (portada, galería, imagen, vídeo, mapa, datos del tour) no.
 
+- `list_creation_options`: sitios del editor con su idioma, sus categorías y las plantillas (`GET /api/assistant/options`).
+- `create_page`: crea una página como borrador, con los componentes de su plantilla vacíos.
+- `copy_page_to_site`: copia una página a otro sitio como borrador enlazado (`POST /api/pages/:id/copy`), con el título traducido y la dirección derivada de él; el agente traduce después los demás textos.
+
 Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
 
 El agente actúa **con la sesión del editor**: el token de sesión del CMS llega en el contexto de cada llamada y el CMS aplica sus permisos (un editor solo ve y edita las páginas de sus sitios). El token no se guarda en los checkpoints.

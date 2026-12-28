@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field
 from illapa_agent.modules.editorial.application.editor import PageEditor
 from illapa_agent.modules.editorial.domain.models import (
     CmsUnauthorized,
+    CopyIncomplete,
     EditRejected,
+    NewPage,
     Page,
     PageNotFound,
     PageTexts,
@@ -106,11 +108,21 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
             return f"La página {page_id} no existe o el editor no tiene acceso a ella."
         except EditRejected as error:
             return f"No se guardó ningún cambio: {error}"
+        except CopyIncomplete as error:
+            return f"{SAVED}, pero incompleto: {error}"
 
     def saved(page: Page, what: str) -> str:
         return (
             f"{SAVED}: {what} en «{page.summary.title}». La versión publicada no cambió; "
             "el editor debe revisarlo y publicarlo en el CMS."
+        )
+
+    def created(page: Page, what: str) -> str:
+        summary = page.summary
+        return (
+            f"{SAVED}: {what}, id {summary.id}, ruta {summary.path or 'sin ruta'}. Enlace para el "
+            f"editor: [{summary.title}](/admin/collections/pages/{summary.id}). Todavía no es "
+            "pública. Sigue con read_page_texts para completar o traducir sus textos."
         )
 
     @tool
@@ -194,4 +206,75 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
 
         return await guarded(runtime, page_id, run)
 
-    return [search_pages, read_page_texts, update_page_texts, add_page_items, add_page_component]
+    @tool
+    async def list_creation_options(runtime: ToolRuntime[AgentContext]) -> str:
+        """Sitios del editor con su idioma, plantillas y categorías de cada sitio, con los ids
+        que necesitan create_page y copy_page_to_site."""
+
+        async def run(token: str) -> str:
+            options = await editor.options(token=token)
+            lines = ["SITIOS:"]
+            for site in options.sites:
+                lines.append(f"- id {site.id}: {site.name} (idioma: {site.locale})")
+                lines += [
+                    f"  - categoría id {c.id}: {c.title} ({c.path or 'sin ruta'})"
+                    for c in options.categories
+                    if c.site == site.id
+                ]
+            lines.append("PLANTILLAS:")
+            lines += [f"- id {t.id}: {t.name}" for t in options.templates]
+            return "\n".join(lines)
+
+        return await guarded(runtime, 0, run)
+
+    @tool
+    async def create_page(
+        title: str,
+        site_id: int,
+        runtime: ToolRuntime[AgentContext],
+        template_id: int | None = None,
+        category_id: int | None = None,
+    ) -> str:
+        """Crea una página nueva como BORRADOR en un sitio del editor, con los componentes de su
+        plantilla vacíos. El título va en el idioma del sitio y de él sale su dirección. Los ids
+        son los de list_creation_options. Úsala solo cuando el editor pidió crear la página.
+        """
+
+        async def run(token: str) -> str:
+            new = NewPage(title.strip(), site_id, template_id, category_id)
+            return created(await editor.create(new, token=token), "página nueva")
+
+        return await guarded(runtime, 0, run)
+
+    @tool
+    async def copy_page_to_site(
+        page_id: int,
+        site_id: int,
+        translated_title: str,
+        runtime: ToolRuntime[AgentContext],
+        category_id: int | None = None,
+    ) -> str:
+        """Copia una página a otro sitio como BORRADOR, enlazada con la original como la misma
+        página en otro idioma. Solo traduce el título, del que sale su dirección: los demás textos
+        quedan en el idioma original y hay que traducirlos después en la copia. `category_id` es
+        una categoría del sitio de destino. Úsala solo cuando el editor pidió llevar la página.
+        """
+
+        async def run(token: str) -> str:
+            page = await editor.copy_to_site(
+                page_id, site_id, translated_title, category_id, token=token
+            )
+            return created(page, f"copia de la página {page_id}")
+
+        return await guarded(runtime, page_id, run)
+
+    return [
+        search_pages,
+        read_page_texts,
+        update_page_texts,
+        add_page_items,
+        add_page_component,
+        list_creation_options,
+        create_page,
+        copy_page_to_site,
+    ]

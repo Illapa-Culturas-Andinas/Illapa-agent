@@ -14,12 +14,18 @@ omiten.
 import os
 from collections.abc import AsyncIterator
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
 
 from illapa_agent.modules.editorial.application.editor import PageEditor
-from illapa_agent.modules.editorial.domain.models import EditRejected, PageNotFound, TextEdit
+from illapa_agent.modules.editorial.domain.models import (
+    EditRejected,
+    NewPage,
+    PageNotFound,
+    TextEdit,
+)
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
 from illapa_agent.shared.config import Settings
 
@@ -166,3 +172,27 @@ async def test_sesion_invalida(session: tuple[httpx.AsyncClient, str, list[int]]
 
     with pytest.raises(CmsUnauthorized):
         await _editor(client).read_texts(1, token="token-invalido")
+
+
+async def test_crea_un_borrador_en_su_sitio_y_no_en_otro(
+    session: tuple[httpx.AsyncClient, str, list[int]],
+) -> None:
+    client, token, sites = session
+    editor = _editor(client)
+    options = await editor.options(token=token)
+    assert {s.id for s in options.sites} == set(sites) and options.templates
+
+    title = f"Página del agente {uuid4().hex[:8]}"
+    page = await editor.create(
+        NewPage(title, sites[0], template=options.templates[0].id), token=token
+    )
+    try:
+        assert page.summary.status == "draft" and page.summary.site == sites[0]
+        _, texts = await editor.read_texts(page.summary.id, token=token)
+        assert texts.template_locked and any(t.path.startswith("components.") for t in texts.texts)
+        with pytest.raises(EditRejected):
+            await editor.copy_to_site(page.summary.id, 999_999, "X", None, token=token)
+    finally:
+        await client.delete(
+            f"/api/pages/{page.summary.id}", headers={"Authorization": f"JWT {token}"}
+        )

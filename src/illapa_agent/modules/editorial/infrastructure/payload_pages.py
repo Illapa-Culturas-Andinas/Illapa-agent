@@ -4,11 +4,16 @@ from typing import Any
 import httpx
 
 from illapa_agent.modules.editorial.domain.models import (
+    Category,
     CmsUnauthorized,
+    CreationOptions,
     EditRejected,
+    NewPage,
     Page,
     PageNotFound,
     PageSummary,
+    Site,
+    Template,
 )
 from illapa_agent.shared.config import Settings
 
@@ -64,7 +69,7 @@ class PayloadPagesRepository:
             raise CmsUnauthorized(_errors(response))
         if response.status_code in (403, 404):
             raise PageNotFound(_errors(response))
-        if response.status_code == 400:
+        if response.status_code in (400, 409):
             raise EditRejected(f"El CMS rechazó el cambio: {_errors(response)}")
         response.raise_for_status()
 
@@ -108,6 +113,42 @@ class PayloadPagesRepository:
         schema: dict[str, Any] = response.json()
         self._schema = (time.monotonic(), schema)
         return schema
+
+    async def options(self, *, token: str) -> CreationOptions:
+        response = await self._client.get("/api/assistant/options", headers=self._auth(token))
+        await self._check(response, token)
+        data = response.json()
+        return CreationOptions(
+            sites=[Site(s["id"], str(s["name"]), str(s["locale"])) for s in data["sites"]],
+            templates=[Template(t["id"], str(t["name"])) for t in data["templates"]],
+            categories=[
+                Category(c["id"], str(c["title"]), str(c.get("path") or ""), c["site"])
+                for c in data["categories"]
+            ],
+        )
+
+    async def create_draft(self, new: NewPage, *, token: str) -> Page:
+        body: dict[str, Any] = {"title": new.title, "site": new.site, "_status": "draft"}
+        if new.template is not None:
+            body["template"] = new.template
+        if new.category is not None:
+            body["category"] = new.category
+        response = await self._client.post(
+            "/api/pages",
+            params={"draft": "true", "depth": 0},
+            json=body,
+            headers=self._auth(token),
+        )
+        await self._check(response, token)
+        doc = response.json().get("doc", {})
+        return Page(summary=_summary(doc), document=doc, updated_at=doc.get("updatedAt"))
+
+    async def copy_to_site(self, page_id: int, site: int, *, token: str) -> int:
+        response = await self._client.post(
+            f"/api/pages/{int(page_id)}/copy", json={"site": site}, headers=self._auth(token)
+        )
+        await self._check(response, token)
+        return int(response.json()["id"])
 
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         response = await self._client.patch(

@@ -2,7 +2,16 @@ import asyncio
 from collections import defaultdict
 from typing import Any
 
-from illapa_agent.modules.editorial.domain.models import Page, PageSummary, PageTexts, TextEdit
+from illapa_agent.modules.editorial.domain.models import (
+    CopyIncomplete,
+    CreationOptions,
+    EditRejected,
+    NewPage,
+    Page,
+    PageSummary,
+    PageTexts,
+    TextEdit,
+)
 from illapa_agent.modules.editorial.domain.ports import PagesRepository
 from illapa_agent.modules.editorial.domain.schema import PageSchema
 from illapa_agent.modules.editorial.domain.texts import (
@@ -62,6 +71,46 @@ class PageEditor:
             page = await self._repo.get(page_id, token=token)
             updated, touched = add_component(page.document, schema, block_type, values)
             return await self._save(page_id, updated, touched, token)
+
+    async def options(self, *, token: str) -> CreationOptions:
+        return await self._repo.options(token=token)
+
+    async def create(self, new: NewPage, *, token: str) -> Page:
+        self._check_target(await self._repo.options(token=token), new)
+        return await self._repo.create_draft(new, token=token)
+
+    async def copy_to_site(
+        self, page_id: int, site: int, title: str, category: int | None, *, token: str
+    ) -> Page:
+        """Copia una página a otro sitio, con el título ya en su idioma. Su dirección se deriva
+        del título nuevo: la de la original está en otro idioma."""
+        options = await self._repo.options(token=token)
+        self._check_target(options, NewPage(title=title, site=site, category=category))
+        copy_id = await self._repo.copy_to_site(page_id, site, token=token)
+        changes: dict[str, Any] = {"title": title.strip(), "slug": ""}
+        if category is not None:
+            changes["category"] = category
+        async with self._locks[copy_id]:
+            try:
+                return await self._repo.save_draft(copy_id, changes, token=token)
+            except EditRejected as error:
+                raise CopyIncomplete(
+                    f"la copia se creó con id {copy_id}, pero conserva el título y la dirección "
+                    f"de la original: {error}"
+                ) from error
+
+    @staticmethod
+    def _check_target(options: CreationOptions, new: NewPage) -> None:
+        if not new.title.strip():
+            raise EditRejected("la página necesita un título")
+        if new.site not in {s.id for s in options.sites}:
+            raise EditRejected(f"el editor no tiene acceso al sitio {new.site}")
+        if new.template is not None and new.template not in {t.id for t in options.templates}:
+            raise EditRejected(f"no existe la plantilla {new.template}")
+        if new.category is not None and new.category not in {
+            c.id for c in options.categories if c.site == new.site
+        }:
+            raise EditRejected(f"la categoría {new.category} no es del sitio {new.site}")
 
     async def _save(
         self, page_id: int, updated: dict[str, Any], touched: set[str], token: str

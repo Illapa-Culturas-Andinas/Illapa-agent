@@ -117,6 +117,8 @@ docker run --rm -e ILLAPA_DATABASE_URL=... illapa-agent illapa-agent-migrate   #
 docker run -d -e ILLAPA_DATABASE_URL=... -e ILLAPA_CMS_BASE_URL=http://cms:3001 -e ANTHROPIC_API_KEY=... illapa-agent   # o OPENAI_API_KEY
 ```
 
+Cada cambio en `main` publica su imagen en `ghcr.io/illapa-culturas-andinas/illapa-agent` (`.github/workflows/imagen.yml`). La plataforma despliega la que fija `infrastructure/release/asistente.env` en Pagina-Illapa.
+
 Corre con un usuario sin privilegios, escucha en el puerto 8100 del contenedor (no lo publique) y declara su comprobación de salud (`/v1/health`).
 
 ## Persistencia

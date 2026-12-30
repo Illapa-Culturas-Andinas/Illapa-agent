@@ -83,4 +83,5 @@ def test_explica_por_que_fallo_el_proveedor(error: Exception, expected: str) -> 
 def test_modelo_del_autocompletado(calls: Calls) -> None:
     llm.build_suggestion_model(settings(llm_model="openai:chat"))
     llm.build_suggestion_model(settings(llm_model="openai:chat", suggestion_model="openai:rapido"))
-    assert calls == [("openai:chat", {}), ("openai:rapido", {})]
+    llm.build_suggestion_model(settings(llm_model="otro:chat"))
+    assert calls == [("openai:gpt-6-luna", {}), ("openai:rapido", {}), ("otro:chat", {})]

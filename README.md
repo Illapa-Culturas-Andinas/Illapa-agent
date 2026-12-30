@@ -52,7 +52,7 @@ uv run illapa-agent           # REPL local con memoria en proceso
 uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 ```
 
-El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). `ILLAPA_LLM_TEMPERATURE` fija la temperatura; sin ella (o con `none`) no se envía, como necesitan los modelos actuales de Anthropic y los de razonamiento de OpenAI. `ILLAPA_SUGGESTION_MODEL` elige un modelo más rápido para el autocompletado de los campos; vacío, usa el del chat. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
+El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). `ILLAPA_LLM_TEMPERATURE` fija la temperatura; sin ella (o con `none`) no se envía, como necesitan los modelos actuales de Anthropic y los de razonamiento de OpenAI. `ILLAPA_SUGGESTION_MODEL` elige el modelo del autocompletado de los campos; vacío, usa el pequeño del mismo proveedor (`openai:gpt-6-luna` o `anthropic:claude-haiku-5-5`) y, con otro proveedor, el del chat. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
 ## Editor de contenidos (`editorial`)
 

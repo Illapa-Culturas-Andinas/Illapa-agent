@@ -127,10 +127,6 @@ class EditRejected(ValueError):
     """La edición no se puede aplicar (ruta inválida, texto cambiado, límite excedido...)."""
 
 
-class CopyIncomplete(RuntimeError):
-    """La copia a otro sitio se creó, pero no se le pudo poner su título y su dirección."""
-
-
 class PageNotFound(LookupError):
     """La página no existe o el editor no tiene acceso a ella."""
 

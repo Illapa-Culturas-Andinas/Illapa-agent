@@ -152,13 +152,6 @@ class PayloadPagesRepository:
         doc = response.json().get("doc", {})
         return Page(summary=_summary(doc), document=doc, updated_at=doc.get("updatedAt"))
 
-    async def copy_to_site(self, page_id: int, site: int, *, token: str) -> int:
-        response = await self._client.post(
-            f"/api/pages/{int(page_id)}/copy", json={"site": site}, headers=self._auth(token)
-        )
-        await self._check(response, token)
-        return int(response.json()["id"])
-
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         response = await self._client.patch(
             f"/api/pages/{int(page_id)}",

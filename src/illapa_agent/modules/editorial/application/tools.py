@@ -9,13 +9,13 @@ from pydantic import BaseModel, Field
 from illapa_agent.modules.editorial.application.editor import PageEditor
 from illapa_agent.modules.editorial.domain.models import (
     CmsUnauthorized,
-    CopyIncomplete,
     EditRejected,
     NewPage,
     Page,
     PageNotFound,
     PageSearch,
     PageTexts,
+    Site,
     TextEdit,
 )
 from illapa_agent.modules.editorial.domain.schema import SchemaField
@@ -71,11 +71,12 @@ def _fields(fields: tuple[SchemaField, ...]) -> str:
     )
 
 
-def render(page: Page, texts: PageTexts) -> str:
+def render(page: Page, texts: PageTexts, site: Site | None = None) -> str:
     summary = page.summary
     lines = [
         f"Página {summary.id}: {summary.title} "
         f"({summary.path or 'sin ruta'}, {summary.status or 'sin estado'})",
+        f"Mercado: {site.name}, idioma {site.locale}" if site else "Mercado: sin sitio conocido",
         "",
         "TEXTOS (ruta, campo, límite y texto actual; '' = vacío, se puede redactar):",
     ]
@@ -127,8 +128,6 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
             return f"La página {page_id} no existe o el editor no tiene acceso a ella."
         except EditRejected as error:
             return f"No se guardó ningún cambio: {error}"
-        except CopyIncomplete as error:
-            return f"{SAVED}, pero incompleto: {error}"
 
     def saved(page: Page, what: str) -> str:
         return (
@@ -141,7 +140,7 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
         return (
             f"{SAVED}: {what}, id {summary.id}, ruta {summary.path or 'sin ruta'}. Enlace para el "
             f"editor: [{summary.title}](/admin/collections/pages/{summary.id}). Todavía no es "
-            "pública. Sigue con read_page_texts para completar o traducir sus textos."
+            "pública. Sigue con read_page_texts para completar sus textos."
         )
 
     @tool
@@ -181,7 +180,7 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
 
         async def run(token: str) -> str:
             page, texts = await editor.read_texts(page_id, token=token)
-            return render(page, texts)
+            return render(page, texts, await editor.site_of(page, token=token))
 
         return await guarded(runtime, page_id, run)
 
@@ -241,7 +240,7 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
     @tool
     async def list_creation_options(runtime: ToolRuntime[AgentContext]) -> str:
         """Sitios del editor con su idioma, plantillas y categorías de cada sitio, con los ids
-        que necesitan create_page y copy_page_to_site."""
+        que necesita create_page."""
 
         async def run(token: str) -> str:
             options = await editor.options(token=token)
@@ -278,28 +277,6 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
 
         return await guarded(runtime, 0, run)
 
-    @tool
-    async def copy_page_to_site(
-        page_id: int,
-        site_id: int,
-        translated_title: str,
-        runtime: ToolRuntime[AgentContext],
-        category_id: int | None = None,
-    ) -> str:
-        """Copia una página a otro sitio como BORRADOR, enlazada con la original como la misma
-        página en otro idioma. Solo traduce el título, del que sale su dirección: los demás textos
-        quedan en el idioma original y hay que traducirlos después en la copia. `category_id` es
-        una categoría del sitio de destino. Úsala solo cuando el editor pidió llevar la página.
-        """
-
-        async def run(token: str) -> str:
-            page = await editor.copy_to_site(
-                page_id, site_id, translated_title, category_id, token=token
-            )
-            return created(page, f"copia de la página {page_id}")
-
-        return await guarded(runtime, page_id, run)
-
     return [
         search_pages,
         read_page_texts,
@@ -308,5 +285,4 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
         add_page_component,
         list_creation_options,
         create_page,
-        copy_page_to_site,
     ]

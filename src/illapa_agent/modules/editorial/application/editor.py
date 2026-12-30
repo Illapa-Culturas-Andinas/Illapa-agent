@@ -3,7 +3,6 @@ from collections import defaultdict
 from typing import Any
 
 from illapa_agent.modules.editorial.domain.models import (
-    CopyIncomplete,
     CreationOptions,
     EditRejected,
     NewPage,
@@ -11,6 +10,7 @@ from illapa_agent.modules.editorial.domain.models import (
     PageResults,
     PageSearch,
     PageTexts,
+    Site,
     TextEdit,
 )
 from illapa_agent.modules.editorial.domain.ports import PagesRepository
@@ -76,29 +76,14 @@ class PageEditor:
     async def options(self, *, token: str) -> CreationOptions:
         return await self._repo.options(token=token)
 
+    async def site_of(self, page: Page, *, token: str) -> Site | None:
+        """El mercado de la página: de él salen su idioma y a quién se le escribe."""
+        sites = (await self._repo.options(token=token)).sites
+        return next((s for s in sites if s.id == page.summary.site), None)
+
     async def create(self, new: NewPage, *, token: str) -> Page:
         self._check_target(await self._repo.options(token=token), new)
         return await self._repo.create_draft(new, token=token)
-
-    async def copy_to_site(
-        self, page_id: int, site: int, title: str, category: int | None, *, token: str
-    ) -> Page:
-        """Copia una página a otro sitio, con el título ya en su idioma. Su dirección se deriva
-        del título nuevo: la de la original está en otro idioma."""
-        options = await self._repo.options(token=token)
-        self._check_target(options, NewPage(title=title, site=site, category=category))
-        copy_id = await self._repo.copy_to_site(page_id, site, token=token)
-        changes: dict[str, Any] = {"title": title.strip(), "slug": ""}
-        if category is not None:
-            changes["category"] = category
-        async with self._locks[copy_id]:
-            try:
-                return await self._repo.save_draft(copy_id, changes, token=token)
-            except EditRejected as error:
-                raise CopyIncomplete(
-                    f"la copia se creó con id {copy_id}, pero conserva el título y la dirección "
-                    f"de la original: {error}"
-                ) from error
 
     @staticmethod
     def _check_target(options: CreationOptions, new: NewPage) -> None:

@@ -14,7 +14,6 @@ from illapa_agent.modules.editorial.application.editor import PageEditor
 from illapa_agent.modules.editorial.domain.models import (
     Category,
     CmsUnauthorized,
-    CopyIncomplete,
     CreationOptions,
     EditRejected,
     NewPage,
@@ -342,9 +341,7 @@ class FakePages:
         self.published = page_document()
         self.draft: dict[str, Any] | None = None
         self.tokens: list[str] = []
-        self.reject_save = False
         self.created: NewPage | None = None
-        self.copied: tuple[int, int] | None = None
 
     async def get_schema(self, *, token: str) -> dict[str, Any]:
         self.tokens.append(token)
@@ -366,8 +363,6 @@ class FakePages:
 
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         self.tokens.append(token)
-        if self.reject_save:
-            raise EditRejected("ruta repetida")
         self.draft = {**(self.draft or self.published), **changes}
         return _page(self.draft)
 
@@ -381,10 +376,6 @@ class FakePages:
     async def create_draft(self, new: NewPage, *, token: str) -> Page:
         self.created = new
         return _page({**page_document(), "id": 77, "title": new.title, "site": new.site})
-
-    async def copy_to_site(self, page_id: int, site: int, *, token: str) -> int:
-        self.copied = (page_id, site)
-        return 78
 
 
 def _page(doc: dict[str, Any]) -> Page:
@@ -422,30 +413,7 @@ async def test_crea_paginas_solo_en_sitios_plantillas_y_categorias_del_editor() 
     assert pages.created is None
 
 
-async def test_la_copia_a_otro_sitio_deriva_su_direccion_del_titulo_traducido() -> None:
-    pages = FakePages()
-    editor = PageEditor(pages)
-    await editor.copy_to_site(9, 1, " Salkantay Trek ", 8, token="t")
-    assert pages.copied == (9, 1)
-    assert pages.draft is not None
-    assert (pages.draft["title"], pages.draft["slug"], pages.draft["category"]) == (
-        "Salkantay Trek",
-        "",
-        8,
-    )
-
-    pages.copied = None
-    with pytest.raises(EditRejected, match="sitio 3"):
-        await editor.copy_to_site(9, 3, "Salkantay Trek", None, token="t")
-    assert pages.copied is None
-
-    # La copia ya existe aunque no se le pueda poner su título: se dice, no se oculta.
-    pages.reject_save = True
-    with pytest.raises(CopyIncomplete, match="id 78"):
-        await editor.copy_to_site(9, 1, "Salkantay Trek", None, token="t")
-
-
-async def test_repositorio_crea_y_copia_paginas(settings: Settings) -> None:
+async def test_repositorio_crea_paginas(settings: Settings) -> None:
     calls: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -459,16 +427,13 @@ async def test_repositorio_crea_y_copia_paginas(settings: Settings) -> None:
                     "categories": [{"id": 8, "title": "Trekking", "path": None, "site": 1}],
                 },
             )
-        if request.url.path.endswith("/copy"):
-            return httpx.Response(200, json={"id": 78})
         return httpx.Response(201, json={"doc": {**page_document(), "id": 77}})
 
     repo = _repo(handler, settings)
     options = await repo.options(token="tok")
     page = await repo.create_draft(NewPage("Inti Raymi", 1, 5, 8), token="tok")
-    assert await repo.copy_to_site(9, 1, token="tok") == 78
     assert options.categories == [Category(8, "Trekking", "", 1)] and page.summary.id == 77
-    _, create, copied = calls
+    _, create = calls
     assert create.url.path == "/api/pages" and create.url.params["draft"] == "true"
     assert json.loads(create.content) == {
         "title": "Inti Raymi",
@@ -477,7 +442,6 @@ async def test_repositorio_crea_y_copia_paginas(settings: Settings) -> None:
         "template": 5,
         "category": 8,
     }
-    assert copied.url.path == "/api/pages/9/copy" and json.loads(copied.content) == {"site": 1}
     assert all(c.headers["Authorization"] == "JWT tok" for c in calls)
 
 

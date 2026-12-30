@@ -12,7 +12,7 @@ import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import httpx
@@ -20,10 +20,11 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, Field
 
-from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX
+from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX, SuggestionRequest, suggest
 from illapa_agent.persistence import ConversationNotFound, Persistence
 from illapa_agent.shared.config import Settings, get_settings
 from illapa_agent.shared.context import AgentContext
+from illapa_agent.shared.llm import build_suggestion_model, failure_code
 
 log = logging.getLogger(__name__)
 
@@ -35,11 +36,26 @@ class Editor:
 
 
 ResolveEditor = Callable[[str], Awaitable[int | None]]
+Suggest = Callable[[SuggestionRequest], Awaitable[str]]
 
 
 class SendMessage(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
     pageId: int | None = Field(default=None, gt=0)
+
+
+class ContextField(BaseModel):
+    label: str = Field(max_length=200)
+    text: str = Field(max_length=2000)
+
+
+class AskSuggestion(BaseModel):
+    mode: Literal["complete", "write", "improve"]
+    label: str = Field(min_length=1, max_length=200)
+    language: Literal["es", "en", "pt"]
+    text: str = Field(default="", max_length=8000)
+    maxLength: int | None = Field(default=None, gt=0)
+    context: list[ContextField] = Field(default_factory=list, max_length=40)
 
 
 def _text(message: AnyMessage) -> str:
@@ -107,6 +123,17 @@ class Services:
     persistence: Persistence
     graph: Any
     resolve_editor: ResolveEditor
+    suggest: Suggest
+
+
+def suggester(settings: Settings) -> Suggest:
+    llm = build_suggestion_model(settings)
+
+    async def ask(request: SuggestionRequest) -> str:
+        async with asyncio.timeout(settings.suggestion_timeout_seconds):
+            return await suggest(llm, request)
+
+    return ask
 
 
 def build_api(
@@ -200,10 +227,26 @@ def build_api(
                 )
             except Exception as error:  # el modelo o un servicio externo falló
                 log.exception("El agente falló en la conversación %s", key)
-                raise HTTPException(502, "agent_failed") from error
+                raise HTTPException(502, failure_code(error)) from error
             finally:
                 locks.pop(key, None)
         return await history(key, config, saved=saved_draft(result["messages"][count:]))
+
+    @api.post("/v1/suggestions")
+    async def suggestions(body: AskSuggestion, _who: CurrentEditor) -> dict[str, str]:
+        request = SuggestionRequest(
+            mode=body.mode,
+            label=body.label,
+            language=body.language,
+            text=body.text,
+            max_length=body.maxLength,
+            context=[(item.label, item.text) for item in body.context],
+        )
+        try:
+            return {"text": await deps().suggest(request)}
+        except Exception as error:  # el modelo falló o tardó demasiado
+            log.exception("Falló una sugerencia")
+            raise HTTPException(502, failure_code(error)) from error
 
     return api
 
@@ -219,7 +262,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with open_persistence(settings) as persistence:
             graph = create_graph(checkpointer=persistence.checkpointer, settings=settings)
-            app.state.services = Services(persistence, graph, cms_editor_resolver(settings))
+            app.state.services = Services(
+                persistence, graph, cms_editor_resolver(settings), suggester(settings)
+            )
             yield
 
     return build_api(lifespan=lifespan)

@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     # de OpenAI rechazan la petición si llega.
     llm_temperature: float | None = None
 
+    # Autocompletado de los campos: vacío usa el modelo del chat; aquí conviene uno rápido.
+    suggestion_model: str | None = None
+    suggestion_timeout_seconds: float = 30.0
+
     # Payload CMS (apps/cms). Puerto local 3001.
     cms_base_url: str = "http://localhost:3001"
     cms_api_key: SecretStr | None = None

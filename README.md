@@ -10,9 +10,9 @@ src/illapa_agent/
 ├── bootstrap.py          # Composition root: registra módulos e inyecta dependencias
 ├── orchestrator/         # Grafo raíz: router → subgrafo del módulo → END
 ├── modules/              # Módulos de negocio, independientes entre sí
-│   ├── catalog/          # Tours, destinos y experiencias (Payload CMS)
+│   ├── catalog/          # Tours, destinos y experiencias (sin registrar)
 │   ├── editorial/        # Corrige y mejora (SEO) los textos de las páginas del CMS
-│   └── knowledge/        # Cultura andina / artículos (base para RAG)
+│   └── knowledge/        # Cultura andina / artículos (sin registrar)
 │       ├── module.py         # Implementa AgentModule; arma el subgrafo (create_agent)
 │       ├── infrastructure/   # Adaptadores: CMS, vector store, APIs externas
 │       ├── application/      # Herramientas (tools) y casos de uso
@@ -52,7 +52,7 @@ uv run illapa-agent           # REPL local con memoria en proceso
 uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 ```
 
-El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). La temperatura es `ILLAPA_LLM_TEMPERATURE` (0 por defecto); con `none` no se envía, como necesitan los modelos de razonamiento de OpenAI. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
+El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). `ILLAPA_LLM_TEMPERATURE` fija la temperatura; sin ella (o con `none`) no se envía, como necesitan los modelos actuales de Anthropic y los de razonamiento de OpenAI. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
 ## Editor de contenidos (`editorial`)
 
@@ -76,6 +76,8 @@ Herramientas, sobre la colección `pages` de Payload. Los campos salen del esque
 Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
 
 El agente actúa **con la sesión del editor**: el token de sesión del CMS llega en el contexto de cada llamada y el CMS aplica sus permisos (un editor solo ve y edita las páginas de sus sitios). El token no se guarda en los checkpoints.
+
+Si una herramienta falla (el CMS no responde, da un error 500...), el agente recibe el fallo como respuesta y se lo explica al editor: la conversación conserva lo que ya se guardó en ese turno.
 
 ```python
 from illapa_agent.shared.context import AgentContext
@@ -164,8 +166,8 @@ uv run lint-imports
 
 ## Pendiente
 
-- `knowledge`: sustituir `InMemoryKnowledgeRetriever` por un retriever real (p. ej. pgvector sobre `articles`).
-- `catalog`: confirmar con el equipo del CMS el filtro por sitio (`where[site][equals]`) y la autenticación por API key de solo lectura.
+- `knowledge`: sustituir `InMemoryKnowledgeRetriever` por un retriever real (p. ej. pgvector sobre los artículos) y registrarlo en `bootstrap.py`.
+- `catalog`: el CMS no tiene las colecciones `tours`, `destinations` ni `experiences`; consultar `pages` con la sesión del editor y registrarlo en `bootstrap.py`.
 - `editorial`: quitar filas o componentes, y mover filas (hoy solo se agregan al final).
 - Chat: respuestas en streaming (hoy el CMS espera la respuesta completa, hasta 5 minutos).
 - `editorial`: aprobación de cambios con interrupción de LangGraph (hoy la pide el prompt; el resultado siempre queda como borrador), y el prompt editable desde el CMS.

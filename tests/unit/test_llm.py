@@ -1,6 +1,7 @@
 from typing import Any
 
 import pytest
+from langchain_core.messages import HumanMessage
 
 from illapa_agent.shared import llm
 from illapa_agent.shared.config import Settings
@@ -39,6 +40,16 @@ def test_temperatura_desde_el_entorno(
     assert settings().llm_temperature == expected
 
 
+def test_el_modelo_por_defecto_admite_la_configuracion_por_defecto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ILLAPA_LLM_TEMPERATURE", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "prueba")
+    model: Any = llm.build_chat_model(settings())
+    # langchain-anthropic rechaza aquí, sin llamar a la API, lo que el modelo no admite.
+    assert "temperature" not in model._get_request_payload([HumanMessage("hola")])
+
+
 def test_temperatura_por_defecto(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ILLAPA_LLM_TEMPERATURE", raising=False)
-    assert settings().llm_temperature == 0.0
+    assert settings().llm_temperature is None

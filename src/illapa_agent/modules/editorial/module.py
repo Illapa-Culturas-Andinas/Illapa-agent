@@ -1,11 +1,12 @@
 from typing import Any
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import ToolErrorMiddleware
 from langgraph.graph.state import CompiledStateGraph
 
 from illapa_agent.modules.editorial.application.editor import PageEditor
 from illapa_agent.modules.editorial.application.prompt import SYSTEM_PROMPT
-from illapa_agent.modules.editorial.application.tools import build_tools
+from illapa_agent.modules.editorial.application.tools import build_tools, tool_failed
 from illapa_agent.modules.editorial.domain.ports import PagesRepository
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
 from illapa_agent.shared.context import AgentContext
@@ -29,6 +30,7 @@ class EditorialModule:
             ctx.llm,
             tools=build_tools(PageEditor(repo)),
             system_prompt=SYSTEM_PROMPT,
+            middleware=[ToolErrorMiddleware(tool_failed)],
             context_schema=AgentContext,
             name=self.name,
         )

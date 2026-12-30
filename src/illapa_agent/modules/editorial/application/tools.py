@@ -1,5 +1,7 @@
+import logging
 from collections.abc import Awaitable, Callable
 
+from langchain.agents.middleware import ToolCallRequest
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field
@@ -16,11 +18,27 @@ from illapa_agent.modules.editorial.domain.models import (
 from illapa_agent.modules.editorial.domain.schema import SchemaField
 from illapa_agent.shared.context import AgentContext
 
+log = logging.getLogger(__name__)
+
 NO_SESSION = (
     "No hay sesión del editor en el CMS: no se puede leer ni editar contenido. "
     "Pide al usuario que abra el asistente desde el panel del CMS."
 )
 SAVED = "Guardado como borrador"
+
+
+def tool_failed(error: Exception, request: ToolCallRequest) -> str:
+    """Fallo imprevisto de una herramienta (el CMS no responde, da un 500...), como respuesta
+    para el modelo. Si la excepción saliera del grafo se perdería todo el turno, también lo que
+    otras herramientas ya guardaron. El detalle va al registro, no al modelo.
+    """
+    name = request.tool_call["name"]
+    log.error("Falló la herramienta %s", name, exc_info=error)
+    return (
+        f"Error: {name} no terminó porque el CMS no respondió bien. Si iba a guardar algo, no se "
+        "sabe si quedó guardado: vuelve a leer la página antes de repetirlo. Si falla otra vez, no "
+        "insistas; dile al editor qué quedó guardado, qué no y que lo intente más tarde."
+    )
 
 
 class TextChange(BaseModel):

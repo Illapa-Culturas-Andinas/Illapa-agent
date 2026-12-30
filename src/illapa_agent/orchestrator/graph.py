@@ -13,8 +13,10 @@ from illapa_agent.shared.module import AgentModule, ModuleContext
 from illapa_agent.shared.state import AgentState
 
 GENERAL_PROMPT = SystemMessage(
-    "Eres el asistente de Illapa Culturas Andinas. Responde con cordialidad y brevedad; "
-    "si la consulta es sobre tours, destinos o cultura andina, invita a precisarla."
+    "Eres el asistente de contenidos de Illapa Culturas Andinas. Responde con cordialidad y "
+    "brevedad. Aquí no puedes consultar ni guardar nada: no des datos de tours, destinos o cultura "
+    "andina, ni digas que guardaste un cambio. Si te piden trabajar en una página de la web, pide "
+    "que te digan cuál y qué quieren cambiar."
 )
 
 

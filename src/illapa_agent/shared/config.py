@@ -14,9 +14,9 @@ class Settings(BaseSettings):
 
     # Modelo en formato `proveedor:modelo` (langchain.chat_models.init_chat_model).
     llm_model: str = "anthropic:claude-sonnet-5-5"
-    # `none` o vacío: no se envía, para los modelos que no la admiten
-    # (p. ej. los de razonamiento de OpenAI).
-    llm_temperature: float | None = 0.0
+    # Sin valor (o `none`) no se envía: los modelos actuales de Anthropic y los de razonamiento
+    # de OpenAI rechazan la petición si llega.
+    llm_temperature: float | None = None
 
     # Payload CMS (apps/cms). Puerto local 3001.
     cms_base_url: str = "http://localhost:3001"

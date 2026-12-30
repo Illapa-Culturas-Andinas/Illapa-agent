@@ -9,7 +9,7 @@ import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from illapa_agent.modules.editorial import EditorialModule
+from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX, EditorialModule
 from illapa_agent.modules.editorial.application.editor import PageEditor
 from illapa_agent.modules.editorial.domain.models import (
     CmsUnauthorized,
@@ -502,3 +502,33 @@ async def test_sin_sesion_del_editor_no_lee_ni_escribe(settings: Settings) -> No
     [output] = [m.content for m in result["messages"] if isinstance(m, ToolMessage)]
     assert output.startswith("No hay sesión del editor")
     assert pages.tokens == []
+
+
+class FailingPages(FakePages):
+    """El CMS deja de responder después del primer guardado."""
+
+    async def get(self, page_id: int, *, token: str) -> Page:
+        if self.draft is not None:
+            raise httpx.ReadTimeout("http://cms:3001 no responde")
+        return await super().get(page_id, token=token)
+
+
+async def test_si_el_cms_falla_a_mitad_se_conserva_lo_guardado(settings: Settings) -> None:
+    pages = FailingPages()
+    change = {"path": "components.4.days.0.description", "current_text": "", "new_text": "Recojo."}
+    messages = [
+        _call("update_page_texts", {"page_id": 9, "changes": [change]}, "1"),
+        _call("read_page_texts", {"page_id": 9}, "2"),
+        AIMessage("Guardé la descripción, pero el CMS dejó de responder."),
+    ]
+
+    result = await _app(messages, pages, settings).ainvoke(
+        {"messages": [HumanMessage("Apruebo el cambio")]},
+        context=AgentContext(cms_token="sesion-editor", user_id=7),
+    )
+
+    saved, failed = [m for m in result["messages"] if isinstance(m, ToolMessage)]
+    assert str(saved.content).startswith(DRAFT_SAVED_PREFIX)
+    assert failed.status == "error" and "no se sabe si quedó guardado" in failed.content
+    assert "http://cms" not in failed.content  # el detalle interno no llega al modelo
+    assert result["messages"][-1].content == messages[-1].content

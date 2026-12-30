@@ -21,7 +21,9 @@ src/illapa_agent/
 └── shared/               # Núcleo compartido: config, LLM, estado, contexto, logging, contrato
 ```
 
-Flujo: el `Router` clasifica el último mensaje (salida estructurada) y deriva al subgrafo del módulo, o al nodo `general` si ninguno aplica. Cada módulo es un agente ReAct (`langchain.agents.create_agent`) con sus propias herramientas.
+El chat del CMS registra solo `editorial`, que atiende todos los mensajes sin enrutador. `catalog` y `knowledge` quedan para un asistente de viajeros: sus fuentes todavía no existen en el CMS.
+
+Flujo con varios módulos: el `Router` clasifica el último mensaje (salida estructurada) y deriva al subgrafo del módulo, o al nodo `general` si ninguno aplica. Cada módulo es un agente ReAct (`langchain.agents.create_agent`) con sus propias herramientas.
 
 ### Reglas de dependencia
 
@@ -58,7 +60,7 @@ El equipo de ventas y marketing escribe los textos en el CMS; el agente los corr
 
 Herramientas, sobre la colección `pages` de Payload. Los campos salen del esquema que publica el CMS (`GET /api/assistant/schema`, derivado de su configuración), así que el agente ve todo lo que hay, también lo vacío, sin copiar la definición del CMS:
 
-- `search_pages`: busca páginas por título.
+- `search_pages`: busca, lista o cuenta páginas por título, sitio y plantilla (el tipo de página).
 - `read_page_texts`: lee una página (incluido su borrador) y devuelve:
   - todos sus textos de prosa con su ruta, su nombre y su límite de caracteres, **también los vacíos** de cualquier componente (la respuesta de una pregunta frecuente, la descripción de un día, el SEO, el resumen...). Son solo campos de prosa: títulos, textos, preguntas y respuestas, botones, SEO, resumen y texto enriquecido. Enlaces, rutas, slugs, nombres de personas, cifras, altitudes e ids no se tocan;
   - las listas a las que se pueden agregar filas (preguntas frecuentes, días de itinerario, elementos de una lista, incluye / no incluye...) con sus campos y cuántas filas admiten;
@@ -66,6 +68,10 @@ Herramientas, sobre la colección `pages` de Payload. Los campos salen del esque
 - `update_page_texts`: guarda textos corregidos, mejorados o redactados (también en campos vacíos).
 - `add_page_items`: agrega filas al final de una lista (una pregunta frecuente, un día de itinerario...).
 - `add_page_component`: agrega un componente al final de una página sin plantilla. Solo se ofrecen los que tienen sentido con texto (texto, lista, itinerario, incluye / no incluye, preguntas frecuentes, tabla); los que dependen de imágenes, enlaces, cifras o coordenadas (portada, galería, imagen, vídeo, mapa, datos del tour) no.
+
+- `list_creation_options`: sitios del editor con su idioma, sus categorías y las plantillas (`GET /api/assistant/options`).
+- `create_page`: crea una página como borrador, con los componentes de su plantilla vacíos.
+- `copy_page_to_site`: copia una página a otro sitio como borrador enlazado (`POST /api/pages/:id/copy`), con el título traducido y la dirección derivada de él; el agente traduce después los demás textos.
 
 Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
 

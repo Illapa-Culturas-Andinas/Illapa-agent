@@ -16,6 +16,21 @@ class PageSummary:
 
 
 @dataclass(frozen=True)
+class PageSearch:
+    """Qué páginas buscar; lo que queda vacío no filtra."""
+
+    title: str = ""
+    site: int | None = None
+    template: int | None = None  # el tipo de página: tour, destino, artículo...
+
+
+@dataclass(frozen=True)
+class PageResults:
+    total: int  # todas las que coinciden, no solo las devueltas
+    pages: list[PageSummary]
+
+
+@dataclass(frozen=True)
 class TextField:
     """Un texto editable de la página, ubicado por su ruta dentro del documento del CMS."""
 
@@ -64,6 +79,44 @@ class Page:
 
 
 @dataclass(frozen=True)
+class Site:
+    id: int
+    name: str
+    locale: str
+
+
+@dataclass(frozen=True)
+class Template:
+    id: int
+    name: str
+
+
+@dataclass(frozen=True)
+class Category:
+    id: int
+    title: str
+    path: str
+    site: int
+
+
+@dataclass(frozen=True)
+class CreationOptions:
+    """Dónde puede crear páginas el editor: solo sus sitios, con sus categorías."""
+
+    sites: list[Site]
+    templates: list[Template]
+    categories: list[Category]
+
+
+@dataclass(frozen=True)
+class NewPage:
+    title: str
+    site: int
+    template: int | None = None
+    category: int | None = None
+
+
+@dataclass(frozen=True)
 class TextEdit:
     path: str
     current: str  # texto que el agente leyó; si ya no coincide, la edición se rechaza
@@ -72,6 +125,10 @@ class TextEdit:
 
 class EditRejected(ValueError):
     """La edición no se puede aplicar (ruta inválida, texto cambiado, límite excedido...)."""
+
+
+class CopyIncomplete(RuntimeError):
+    """La copia a otro sitio se creó, pero no se le pudo poner su título y su dirección."""
 
 
 class PageNotFound(LookupError):

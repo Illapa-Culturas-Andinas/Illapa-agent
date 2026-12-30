@@ -16,7 +16,8 @@ class EditorialModule:
     name = "editorial"
     description = (
         "Edición de contenidos del CMS: leer los textos de una página, corregir ortografía y "
-        "redacción, mejorarlos para SEO y guardarlos como borrador."
+        "redacción, mejorarlos para SEO, crear páginas nuevas y llevar o traducir una página a "
+        "otro sitio o idioma. Todo se guarda como borrador."
     )
 
     def __init__(self, repo: PagesRepository | None = None) -> None:

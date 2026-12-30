@@ -14,12 +14,20 @@ omiten.
 import os
 from collections.abc import AsyncIterator
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
 
 from illapa_agent.modules.editorial.application.editor import PageEditor
-from illapa_agent.modules.editorial.domain.models import EditRejected, PageNotFound, TextEdit
+from illapa_agent.modules.editorial.domain.models import (
+    EditRejected,
+    NewPage,
+    PageNotFound,
+    PageSearch,
+    PageSummary,
+    TextEdit,
+)
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
 from illapa_agent.shared.config import Settings
 
@@ -56,13 +64,20 @@ async def _published(client: httpx.AsyncClient, token: str, page_id: int) -> dic
     return response.json()
 
 
+async def _tours(editor: PageEditor, title: str, token: str) -> list[PageSummary]:
+    """Solo tours: también hay destinos y guías con el mismo nombre."""
+    options = await editor.options(token=token)
+    [tour] = [t.id for t in options.templates if t.name == "Tour"]
+    return (await editor.search(PageSearch(title, template=tour), token=token)).pages
+
+
 async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
     session: tuple[httpx.AsyncClient, str, list[int]],
 ) -> None:
     client, token, sites = session
     editor = _editor(client)
 
-    pages = await editor.search("Salkantay", token=token)
+    pages = await _tours(editor, "Salkantay", token)
     assert pages and all(p.site in sites for p in pages)
     page_id = pages[0].id
 
@@ -109,7 +124,7 @@ async def test_completa_vacios_y_agrega_filas_en_el_borrador(
 ) -> None:
     client, token, _ = session
     editor = _editor(client)
-    [page, *_] = await editor.search("Salkantay", token=token)
+    [page, *_] = await _tours(editor, "Salkantay", token)
     published_before = await _published(client, token, page.id)
     draft_before = await _draft(client, token, page.id)
     try:
@@ -153,7 +168,7 @@ async def test_el_editor_no_ve_paginas_de_otros_sitios(
 ) -> None:
     client, token, _ = session
     editor = _editor(client)
-    visible = {p.id for p in await editor.search("", token=token)}
+    visible = {p.id for p in (await editor.search(PageSearch(), token=token)).pages}
     # Páginas de otros sitios: los ids que el editor no ve en su listado.
     other = next(i for i in range(1, 200) if i not in visible)
     with pytest.raises(PageNotFound):
@@ -166,3 +181,27 @@ async def test_sesion_invalida(session: tuple[httpx.AsyncClient, str, list[int]]
 
     with pytest.raises(CmsUnauthorized):
         await _editor(client).read_texts(1, token="token-invalido")
+
+
+async def test_crea_un_borrador_en_su_sitio_y_no_en_otro(
+    session: tuple[httpx.AsyncClient, str, list[int]],
+) -> None:
+    client, token, sites = session
+    editor = _editor(client)
+    options = await editor.options(token=token)
+    assert {s.id for s in options.sites} == set(sites) and options.templates
+
+    title = f"Página del agente {uuid4().hex[:8]}"
+    page = await editor.create(
+        NewPage(title, sites[0], template=options.templates[0].id), token=token
+    )
+    try:
+        assert page.summary.status == "draft" and page.summary.site == sites[0]
+        _, texts = await editor.read_texts(page.summary.id, token=token)
+        assert texts.template_locked and any(t.path.startswith("components.") for t in texts.texts)
+        with pytest.raises(EditRejected):
+            await editor.copy_to_site(page.summary.id, 999_999, "X", None, token=token)
+    finally:
+        await client.delete(
+            f"/api/pages/{page.summary.id}", headers={"Authorization": f"JWT {token}"}
+        )

@@ -23,9 +23,19 @@ def build_orchestrator(
     modules: Sequence[AgentModule],
     checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
-    """Grafo raíz: router -> subgrafo del módulo elegido -> END."""
+    """Grafo raíz: router -> subgrafo del módulo elegido -> END.
+
+    Con un solo módulo no hay enrutador: él atiende todos los mensajes.
+    """
     llm: BaseChatModel = ctx.llm
     builder = StateGraph(AgentState, context_schema=AgentContext)
+    if len(modules) == 1:
+        [only] = modules
+        builder.add_node(only.name, only.build_graph(ctx))
+        builder.add_edge(START, only.name)
+        builder.add_edge(only.name, END)
+        return builder.compile(checkpointer=checkpointer, name="illapa-orchestrator")
+
     builder.add_node("router", Router(llm, modules))
 
     def general(state: AgentState) -> dict[str, Any]:

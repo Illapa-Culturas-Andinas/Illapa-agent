@@ -25,6 +25,7 @@ from illapa_agent.modules.editorial.domain.models import (
     NewPage,
     PageNotFound,
     PageSearch,
+    PageSummary,
     TextEdit,
 )
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
@@ -63,13 +64,20 @@ async def _published(client: httpx.AsyncClient, token: str, page_id: int) -> dic
     return response.json()
 
 
+async def _tours(editor: PageEditor, title: str, token: str) -> list[PageSummary]:
+    """Solo tours: también hay destinos y guías con el mismo nombre."""
+    options = await editor.options(token=token)
+    [tour] = [t.id for t in options.templates if t.name == "Tour"]
+    return (await editor.search(PageSearch(title, template=tour), token=token)).pages
+
+
 async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
     session: tuple[httpx.AsyncClient, str, list[int]],
 ) -> None:
     client, token, sites = session
     editor = _editor(client)
 
-    pages = (await editor.search(PageSearch("Salkantay"), token=token)).pages
+    pages = await _tours(editor, "Salkantay", token)
     assert pages and all(p.site in sites for p in pages)
     page_id = pages[0].id
 
@@ -116,7 +124,7 @@ async def test_completa_vacios_y_agrega_filas_en_el_borrador(
 ) -> None:
     client, token, _ = session
     editor = _editor(client)
-    [page, *_] = (await editor.search(PageSearch("Salkantay"), token=token)).pages
+    [page, *_] = await _tours(editor, "Salkantay", token)
     published_before = await _published(client, token, page.id)
     draft_before = await _draft(client, token, page.id)
     try:

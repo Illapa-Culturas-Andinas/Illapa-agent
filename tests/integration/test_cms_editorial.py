@@ -24,6 +24,7 @@ from illapa_agent.modules.editorial.domain.models import (
     EditRejected,
     NewPage,
     PageNotFound,
+    PageSearch,
     TextEdit,
 )
 from illapa_agent.modules.editorial.infrastructure.payload_pages import PayloadPagesRepository
@@ -68,7 +69,7 @@ async def test_lee_y_guarda_como_borrador_sin_tocar_lo_publicado(
     client, token, sites = session
     editor = _editor(client)
 
-    pages = await editor.search("Salkantay", token=token)
+    pages = (await editor.search(PageSearch("Salkantay"), token=token)).pages
     assert pages and all(p.site in sites for p in pages)
     page_id = pages[0].id
 
@@ -115,7 +116,7 @@ async def test_completa_vacios_y_agrega_filas_en_el_borrador(
 ) -> None:
     client, token, _ = session
     editor = _editor(client)
-    [page, *_] = await editor.search("Salkantay", token=token)
+    [page, *_] = (await editor.search(PageSearch("Salkantay"), token=token)).pages
     published_before = await _published(client, token, page.id)
     draft_before = await _draft(client, token, page.id)
     try:
@@ -159,7 +160,7 @@ async def test_el_editor_no_ve_paginas_de_otros_sitios(
 ) -> None:
     client, token, _ = session
     editor = _editor(client)
-    visible = {p.id for p in await editor.search("", token=token)}
+    visible = {p.id for p in (await editor.search(PageSearch(), token=token)).pages}
     # Páginas de otros sitios: los ids que el editor no ve en su listado.
     other = next(i for i in range(1, 200) if i not in visible)
     with pytest.raises(PageNotFound):

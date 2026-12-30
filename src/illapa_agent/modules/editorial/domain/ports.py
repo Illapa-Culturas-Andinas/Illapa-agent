@@ -4,14 +4,15 @@ from illapa_agent.modules.editorial.domain.models import (
     CreationOptions,
     NewPage,
     Page,
-    PageSummary,
+    PageResults,
+    PageSearch,
 )
 
 
 class PagesRepository(Protocol):
     """Páginas del CMS, leídas y escritas con la sesión del editor (`token`)."""
 
-    async def search(self, query: str, *, token: str, limit: int = 10) -> list[PageSummary]: ...
+    async def search(self, search: PageSearch, *, token: str, limit: int = 20) -> PageResults: ...
 
     async def get(self, page_id: int, *, token: str) -> Page:
         """Última versión de la página, incluido su borrador si lo tiene."""

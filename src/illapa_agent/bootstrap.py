@@ -5,9 +5,7 @@ from typing import Any
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
-from illapa_agent.modules.catalog import CatalogModule
 from illapa_agent.modules.editorial import EditorialModule
-from illapa_agent.modules.knowledge import KnowledgeModule
 from illapa_agent.orchestrator import build_orchestrator
 from illapa_agent.shared.config import Settings, get_settings
 from illapa_agent.shared.llm import build_chat_model
@@ -16,7 +14,12 @@ from illapa_agent.shared.module import AgentModule, ModuleContext
 
 
 def registered_modules() -> list[AgentModule]:
-    return [CatalogModule(), KnowledgeModule(), EditorialModule()]
+    """Módulos del chat del CMS: solo el editor de contenidos.
+
+    `catalog` y `knowledge` son para un asistente de viajeros que aún no existe: el CMS no tiene
+    las colecciones que `catalog` consulta y `knowledge` no tiene artículos cargados.
+    """
+    return [EditorialModule()]
 
 
 def create_app(

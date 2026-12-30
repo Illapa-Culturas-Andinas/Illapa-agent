@@ -11,6 +11,8 @@ from illapa_agent.modules.editorial.domain.models import (
     NewPage,
     Page,
     PageNotFound,
+    PageResults,
+    PageSearch,
     PageSummary,
     Site,
     Template,
@@ -77,9 +79,8 @@ class PayloadPagesRepository:
         response = await self._client.get("/api/users/me", headers=self._auth(token))
         return response.is_success and bool(response.json().get("user"))
 
-    async def search(self, query: str, *, token: str, limit: int = 10) -> list[PageSummary]:
+    async def search(self, search: PageSearch, *, token: str, limit: int = 20) -> PageResults:
         params: dict[str, Any] = {
-            "where[title][like]": query,
             "draft": "true",
             "depth": 0,
             "limit": limit,
@@ -89,9 +90,17 @@ class PayloadPagesRepository:
             "select[site]": "true",
             "select[_status]": "true",
         }
+        if search.title:
+            params["where[title][like]"] = search.title
+        if search.site is not None:
+            params["where[site][equals]"] = search.site
+        if search.template is not None:
+            params["where[template][equals]"] = search.template
         response = await self._client.get("/api/pages", params=params, headers=self._auth(token))
         await self._check(response, token)
-        return [_summary(doc) for doc in response.json().get("docs", [])]
+        body = response.json()
+        pages = [_summary(doc) for doc in body.get("docs", [])]
+        return PageResults(total=int(body.get("totalDocs", len(pages))), pages=pages)
 
     async def get(self, page_id: int, *, token: str) -> Page:
         response = await self._client.get(

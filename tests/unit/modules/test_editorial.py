@@ -20,6 +20,8 @@ from illapa_agent.modules.editorial.domain.models import (
     NewPage,
     Page,
     PageNotFound,
+    PageResults,
+    PageSearch,
     PageSummary,
     Site,
     Template,
@@ -282,7 +284,8 @@ async def test_repositorio_usa_la_sesion_del_editor_y_guarda_borrador(settings: 
         return httpx.Response(200, json={"doc": {**page_document(), **body}, "message": "ok"})
 
     repo = _repo(handler, settings)
-    [found] = await repo.search("valle", token="tok")
+    results = await repo.search(PageSearch("valle", site=2, template=5), token="tok")
+    [found] = results.pages
     page = await repo.get(12, token="tok")
     saved = await repo.save_draft(12, {"title": "Nuevo"}, token="tok")
     schema = await repo.get_schema(token="tok")
@@ -298,6 +301,8 @@ async def test_repositorio_usa_la_sesion_del_editor_y_guarda_borrador(settings: 
     assert schema_call.url.path == "/api/assistant/schema"
     assert search.url.params["where[title][like]"] == "valle"
     assert search.url.params["draft"] == "true"
+    assert search.url.params["where[site][equals]"] == "2"
+    assert search.url.params["where[template][equals]"] == "5"
     assert get.url.path == "/api/pages/12" and get.url.params["draft"] == "true"
     assert patch.method == "PATCH" and patch.url.params["draft"] == "true"
     assert json.loads(patch.content) == {"title": "Nuevo", "_status": "draft"}
@@ -345,10 +350,11 @@ class FakePages:
         self.tokens.append(token)
         return SCHEMA_JSON
 
-    async def search(self, query: str, *, token: str, limit: int = 10) -> list[PageSummary]:
+    async def search(self, search: PageSearch, *, token: str, limit: int = 20) -> PageResults:
         self.tokens.append(token)
         doc = self.draft or self.published
-        return [_page(doc).summary] if query.lower() in doc["title"].lower() else []
+        pages = [_page(doc).summary] if search.title.lower() in doc["title"].lower() else []
+        return PageResults(total=len(pages), pages=pages)
 
     async def get(self, page_id: int, *, token: str) -> Page:
         self.tokens.append(token)

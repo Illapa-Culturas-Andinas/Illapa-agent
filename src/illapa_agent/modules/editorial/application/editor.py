@@ -8,7 +8,8 @@ from illapa_agent.modules.editorial.domain.models import (
     EditRejected,
     NewPage,
     Page,
-    PageSummary,
+    PageResults,
+    PageSearch,
     PageTexts,
     TextEdit,
 )
@@ -39,8 +40,8 @@ class PageEditor:
     async def _schema(self, token: str) -> PageSchema:
         return PageSchema.from_json(await self._repo.get_schema(token=token))
 
-    async def search(self, query: str, *, token: str) -> list[PageSummary]:
-        return await self._repo.search(query.strip(), token=token)
+    async def search(self, search: PageSearch, *, token: str) -> PageResults:
+        return await self._repo.search(search, token=token)
 
     async def read_texts(self, page_id: int, *, token: str) -> tuple[Page, PageTexts]:
         schema = await self._schema(token)

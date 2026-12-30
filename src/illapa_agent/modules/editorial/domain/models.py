@@ -16,6 +16,21 @@ class PageSummary:
 
 
 @dataclass(frozen=True)
+class PageSearch:
+    """Qué páginas buscar; lo que queda vacío no filtra."""
+
+    title: str = ""
+    site: int | None = None
+    template: int | None = None  # el tipo de página: tour, destino, artículo...
+
+
+@dataclass(frozen=True)
+class PageResults:
+    total: int  # todas las que coinciden, no solo las devueltas
+    pages: list[PageSummary]
+
+
+@dataclass(frozen=True)
 class TextField:
     """Un texto editable de la página, ubicado por su ruta dentro del documento del CMS."""
 

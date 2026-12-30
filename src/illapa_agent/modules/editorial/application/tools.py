@@ -12,6 +12,7 @@ from illapa_agent.modules.editorial.domain.models import (
     NewPage,
     Page,
     PageNotFound,
+    PageSearch,
     PageTexts,
     TextEdit,
 )
@@ -126,17 +127,30 @@ def build_tools(editor: PageEditor) -> list[BaseTool]:
         )
 
     @tool
-    async def search_pages(query: str, runtime: ToolRuntime[AgentContext]) -> str:
-        """Busca páginas del CMS por texto en el título. Devuelve id, título, ruta y estado."""
+    async def search_pages(
+        runtime: ToolRuntime[AgentContext],
+        title: str = "",
+        site_id: int | None = None,
+        template_id: int | None = None,
+    ) -> str:
+        """Busca, lista o cuenta páginas del CMS. Filtra por texto en el título, por sitio y por
+        plantilla (el tipo de página: tour, destino, artículo...); los ids son los de
+        list_creation_options. Devuelve cuántas hay en total y, de las más recientes, id, título,
+        ruta, estado y sitio.
+        """
+        search = PageSearch(title.strip(), site_id, template_id)
 
         async def run(token: str) -> str:
-            pages = await editor.search(query, token=token)
-            if not pages:
-                return "No hay páginas con ese título en los sitios del editor."
-            return "\n".join(
-                f"- id {p.id}: {p.title} ({p.path or 'sin ruta'}, {p.status or 'sin estado'})"
-                for p in pages
-            )
+            found = await editor.search(search, token=token)
+            if not found.pages:
+                return "No hay páginas así en los sitios del editor."
+            lines = [f"TOTAL: {found.total}. Se muestran {len(found.pages)}:"]
+            lines += [
+                f"- id {p.id}: {p.title} ({p.path or 'sin ruta'}, {p.status or 'sin estado'}, "
+                f"sitio {p.site})"
+                for p in found.pages
+            ]
+            return "\n".join(lines)
 
         return await guarded(runtime, 0, run)
 

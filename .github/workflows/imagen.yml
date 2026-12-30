@@ -1,0 +1,62 @@
+name: Imagen
+
+# Comprueba cada cambio. En `main`, además, publica la imagen que usa la plataforma: su digest sale en el
+# resumen y se fija en Pagina-Illapa (docs/integraciones/asistente.md), que es quien la despliega.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: imagen-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  comprobar:
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reglas, tipos y pruebas
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /app ghcr.io/astral-sh/uv:0.9.29-python3.12-bookworm-slim sh -euc '
+            cp -r /src/. .
+            uv sync --frozen --quiet
+            uv run ruff check .
+            uv run ruff format --check .
+            uv run mypy
+            uv run lint-imports
+            uv run pytest -q'
+
+  publicar:
+    needs: comprobar
+    if: github.event_name == 'push'
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir y subir
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Credenciales propias de esta ejecución: no quedan en el runner.
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+          mkdir -p "$DOCKER_CONFIG"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]'):$(git rev-parse --short=7 HEAD)"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image" .
+          docker push "$image"
+          pinned="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+          echo "ASSISTANT_IMAGE=$pinned" | tee -a "$GITHUB_STEP_SUMMARY"

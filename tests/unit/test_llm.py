@@ -70,6 +70,7 @@ class ProviderError(Exception):
         (ProviderError(429), "model_busy"),
         (ProviderError(529), "model_busy"),
         (ProviderError(400), "agent_failed"),
+        (TimeoutError(), "model_busy"),
         (ValueError("otro"), "agent_failed"),
     ],
 )
@@ -84,4 +85,8 @@ def test_modelo_del_autocompletado(calls: Calls) -> None:
     llm.build_suggestion_model(settings(llm_model="openai:chat"))
     llm.build_suggestion_model(settings(llm_model="openai:chat", suggestion_model="openai:rapido"))
     llm.build_suggestion_model(settings(llm_model="otro:chat"))
-    assert calls == [("openai:gpt-6-luna", {}), ("openai:rapido", {}), ("otro:chat", {})]
+    assert calls == [
+        ("openai:gpt-6-luna", {"reasoning_effort": "none"}),
+        ("openai:rapido", {}),
+        ("otro:chat", {}),
+    ]

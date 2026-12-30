@@ -1,12 +1,15 @@
+from typing import Any
+
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
 from illapa_agent.shared.config import Settings
 
 # Una sugerencia es una frase: basta el modelo pequeño del mismo proveedor, mucho más barato.
-_SMALL_MODELS = {
-    "openai": "openai:gpt-6-luna",
-    "anthropic": "anthropic:claude-haiku-5-5",
+# Sin razonar antes: quien escribe espera la propuesta, y por defecto tardaba más de diez segundos.
+_SMALL_MODELS: dict[str, tuple[str, dict[str, Any]]] = {
+    "openai": ("openai:gpt-6-luna", {"reasoning_effort": "none"}),
+    "anthropic": ("anthropic:claude-haiku-5-5", {}),
 }
 
 
@@ -23,9 +26,13 @@ def build_chat_model(settings: Settings) -> BaseChatModel:
 
 def build_suggestion_model(settings: Settings) -> BaseChatModel:
     """Modelo del autocompletado: el configurado, el pequeño del proveedor o el del chat."""
-    provider = settings.llm_model.partition(":")[0]
-    model = settings.suggestion_model or _SMALL_MODELS.get(provider)
-    return _build(model, None) if model else build_chat_model(settings)
+    if settings.suggestion_model:
+        return _build(settings.suggestion_model, None)
+    small = _SMALL_MODELS.get(settings.llm_model.partition(":")[0])
+    if small is None:
+        return build_chat_model(settings)
+    model, options = small
+    return init_chat_model(model, **options)
 
 
 def failure_code(error: BaseException) -> str:
@@ -36,6 +43,8 @@ def failure_code(error: BaseException) -> str:
     """
     current: BaseException | None = error
     while current is not None:
+        if isinstance(current, TimeoutError):
+            return "model_busy"
         status = getattr(current, "status_code", None)
         if isinstance(status, int):
             detail = f"{getattr(current, 'code', '')} {current}".lower()

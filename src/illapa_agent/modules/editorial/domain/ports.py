@@ -28,10 +28,6 @@ class PagesRepository(Protocol):
 
     async def create_draft(self, new: NewPage, *, token: str) -> Page: ...
 
-    async def copy_to_site(self, page_id: int, site: int, *, token: str) -> int:
-        """Copia la página a otro sitio como borrador enlazado; devuelve el id de la copia."""
-        ...
-
     async def save_draft(self, page_id: int, changes: dict[str, Any], *, token: str) -> Page:
         """Guarda `changes` como borrador: la versión publicada no cambia."""
         ...

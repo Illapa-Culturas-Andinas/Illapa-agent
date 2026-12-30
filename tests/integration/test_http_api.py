@@ -17,7 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
 from illapa_agent.entrypoints.http import Services, build_api, cms_editor_resolver
-from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX
+from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX, SuggestionRequest
 from illapa_agent.orchestrator import build_orchestrator
 from illapa_agent.persistence import Persistence
 from illapa_agent.shared.config import Settings
@@ -66,6 +66,10 @@ async def resolve(token: str) -> int | None:
     return EDITORS.get(token)
 
 
+async def propose(request: SuggestionRequest) -> str:
+    return f"{request.mode}:{request.language}:{request.max_length}:{request.context}"
+
+
 @pytest.fixture
 def module() -> ContextModule:
     return ContextModule()
@@ -77,7 +81,7 @@ async def client(
 ) -> AsyncIterator[httpx.AsyncClient]:
     ctx = ModuleContext(settings=settings, llm=cast(Any, StubLLM("editorial")))
     graph = build_orchestrator(ctx, [module], checkpointer=persistence.checkpointer)
-    api = build_api(Services(persistence, graph, resolve))
+    api = build_api(Services(persistence, graph, resolve, propose))
     transport = httpx.ASGITransport(app=api)
     async with httpx.AsyncClient(transport=transport, base_url="http://agent") as http:
         yield http

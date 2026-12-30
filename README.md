@@ -52,7 +52,7 @@ uv run illapa-agent           # REPL local con memoria en proceso
 uv run langgraph dev          # LangGraph Studio + API local (langgraph.json)
 ```
 
-El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). `ILLAPA_LLM_TEMPERATURE` fija la temperatura; sin ella (o con `none`) no se envía, como necesitan los modelos actuales de Anthropic y los de razonamiento de OpenAI. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
+El modelo se configura con `ILLAPA_LLM_MODEL` en formato `proveedor:modelo` (`init_chat_model`), con la clave de su proveedor: `ANTHROPIC_API_KEY` o `OPENAI_API_KEY` (las integraciones de Anthropic y OpenAI vienen instaladas). `ILLAPA_LLM_TEMPERATURE` fija la temperatura; sin ella (o con `none`) no se envía, como necesitan los modelos actuales de Anthropic y los de razonamiento de OpenAI. `ILLAPA_SUGGESTION_MODEL` elige el modelo del autocompletado de los campos; vacío, usa el pequeño del mismo proveedor (`openai:gpt-6-luna` o `anthropic:claude-haiku-5-5`) y, con otro proveedor, el del chat. Para otro proveedor, añadir su integración (`uv add langchain-<proveedor>`).
 
 ## Editor de contenidos (`editorial`)
 
@@ -71,7 +71,8 @@ Herramientas, sobre la colección `pages` de Payload. Los campos salen del esque
 
 - `list_creation_options`: sitios del editor con su idioma, sus categorías y las plantillas (`GET /api/assistant/options`).
 - `create_page`: crea una página como borrador, con los componentes de su plantilla vacíos.
-- `copy_page_to_site`: copia una página a otro sitio como borrador enlazado (`POST /api/pages/:id/copy`), con el título traducido y la dirección derivada de él; el agente traduce después los demás textos.
+
+Cada sitio es un mercado: el agente escribe su SEO en su idioma, para cómo busca ese público, y no traduce páginas. La de otro mercado le sirve solo como fuente de datos.
 
 Todo se guarda **como borrador** (`?draft=true`): lo publicado no cambia hasta que una persona lo publique en el CMS. Cada cambio de texto lleva el texto que el agente leyó: si alguien lo cambió entretanto, se rechaza en vez de pisarlo. Las escrituras sobre una misma página van de una en una (el modelo puede pedir varias herramientas a la vez). Se respetan los límites del CMS (longitud, filas máximas, campos obligatorios); las filas y componentes nuevos solo se crean si todos sus campos obligatorios son texto.
 
@@ -93,7 +94,7 @@ En local, `ILLAPA_CMS_TOKEN=<token de POST /api/users/login> uv run illapa-agent
 
 ## Chat en el panel del CMS (API HTTP)
 
-Vendedores y marketeros usan el agente desde el CMS: menú **Asistente** (`/admin/asistente`) o el botón **Revisar con el asistente** de cada página, que abre el chat con esa página como contexto. El navegador habla solo con el CMS; el servidor del CMS reenvía cada petición al agente con la sesión del editor.
+Vendedores y marketeros usan el agente desde el CMS: la barra lateral del panel, que sabe qué página está abierta, y las sugerencias de cada campo. El navegador habla con la API de la plataforma (NestJS), que comprueba quién es, deja constancia y reenvía la petición al agente con un permiso de minutos del CMS.
 
 ```bash
 uv run illapa-agent-serve     # API en ILLAPA_HTTP_HOST:ILLAPA_HTTP_PORT (127.0.0.1:8100)
@@ -108,8 +109,9 @@ En el CMS, `ASSISTANT_URL=http://<host del agente>:8100` (sin la variable, el ch
 | `POST /v1/conversations` | Nueva conversación (201). |
 | `GET /v1/conversations/{id}/messages` | Mensajes visibles (los del editor y las respuestas; no las herramientas). |
 | `POST /v1/conversations/{id}/messages` | `{"text": "...", "pageId": 9}` → respuesta del agente y `saved` (si guardó un borrador). |
+| `POST /v1/suggestions` | Texto para un campo mientras se llena: `{"mode": "complete\|write\|improve", "label", "language", "text", "maxLength", "context"}` → `{"text"}`. No guarda nada. |
 
-Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo, 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
+Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo (`model_credit` sin saldo, `model_key` clave rechazada, `model_busy` saturado, `agent_failed` el resto), 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
 
 ### Imagen Docker
 

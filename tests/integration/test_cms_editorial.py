@@ -199,8 +199,6 @@ async def test_crea_un_borrador_en_su_sitio_y_no_en_otro(
         assert page.summary.status == "draft" and page.summary.site == sites[0]
         _, texts = await editor.read_texts(page.summary.id, token=token)
         assert texts.template_locked and any(t.path.startswith("components.") for t in texts.texts)
-        with pytest.raises(EditRejected):
-            await editor.copy_to_site(page.summary.id, 999_999, "X", None, token=token)
     finally:
         await client.delete(
             f"/api/pages/{page.summary.id}", headers={"Authorization": f"JWT {token}"}

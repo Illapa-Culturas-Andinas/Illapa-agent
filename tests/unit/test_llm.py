@@ -53,3 +53,35 @@ def test_el_modelo_por_defecto_admite_la_configuracion_por_defecto(
 def test_temperatura_por_defecto(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ILLAPA_LLM_TEMPERATURE", raising=False)
     assert settings().llm_temperature is None
+
+
+class ProviderError(Exception):
+    def __init__(self, status: int, message: str = "", code: str | None = None) -> None:
+        super().__init__(message)
+        self.status_code, self.code = status, code
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (ProviderError(429, code="insufficient_quota"), "model_credit"),
+        (ProviderError(400, "Your credit balance is too low"), "model_credit"),
+        (ProviderError(401), "model_key"),
+        (ProviderError(429), "model_busy"),
+        (ProviderError(529), "model_busy"),
+        (ProviderError(400), "agent_failed"),
+        (ValueError("otro"), "agent_failed"),
+    ],
+)
+def test_explica_por_que_fallo_el_proveedor(error: Exception, expected: str) -> None:
+    assert llm.failure_code(error) == expected
+    wrapped = RuntimeError("el grafo falló")
+    wrapped.__cause__ = error
+    assert llm.failure_code(wrapped) == expected
+
+
+def test_modelo_del_autocompletado(calls: Calls) -> None:
+    llm.build_suggestion_model(settings(llm_model="openai:chat"))
+    llm.build_suggestion_model(settings(llm_model="openai:chat", suggestion_model="openai:rapido"))
+    llm.build_suggestion_model(settings(llm_model="otro:chat"))
+    assert calls == [("openai:gpt-6-luna", {}), ("openai:rapido", {}), ("otro:chat", {})]

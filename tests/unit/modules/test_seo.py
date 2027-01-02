@@ -13,7 +13,7 @@ class Model:
     def __init__(self, *replies: SeoProposal) -> None:
         self.replies, self.seen = list(replies), list[str]()
 
-    def with_structured_output(self, _schema: Any) -> "Model":
+    def with_structured_output(self, _schema: Any, **_options: Any) -> "Model":
         return self
 
     async def ainvoke(self, messages: Any) -> SeoProposal:

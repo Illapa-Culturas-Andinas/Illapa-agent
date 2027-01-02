@@ -124,7 +124,8 @@ async def propose_seo(llm: BaseChatModel, request: SeoRequest) -> SeoProposal:
         f"BÚSQUEDA PRINCIPAL ELEGIDA POR EL EQUIPO: {request.keyword.strip() or '(ninguna)'}\n\n"
         f"NOTAS DEL EQUIPO\n{request.notes.strip() or '(sin notas)'}\n\nPÁGINA\n{page}"
     )
-    model = llm.with_structured_output(SeoProposal)
+    # Lo admiten OpenAI y Anthropic; forzar una herramienta, no todos los modelos actuales.
+    model = llm.with_structured_output(SeoProposal, method="json_schema")
     messages: list[AnyMessage] = [SystemMessage(system), HumanMessage(human)]
     proposal = SeoProposal.model_validate(await model.ainvoke(messages))
     if long := _too_long(proposal):

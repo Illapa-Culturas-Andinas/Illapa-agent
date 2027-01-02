@@ -65,7 +65,7 @@ async def test_ruta_de_sugerencias() -> None:
     async def resolve(token: str) -> int | None:
         return 2 if token == "ana" else None
 
-    api = build_api(Services(cast(Any, None), None, resolve, propose))
+    api = build_api(Services(cast(Any, None), None, resolve, propose, cast(Any, None)))
     body = {
         "mode": "write",
         "label": "Resumen",

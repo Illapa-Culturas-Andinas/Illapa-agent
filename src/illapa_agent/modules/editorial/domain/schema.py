@@ -22,6 +22,7 @@ PROSE_FIELDS = frozenset(
         "caption",
         "summary",
         "excerpt",
+        "keyword",
         "question",
         "answer",
         "quote",

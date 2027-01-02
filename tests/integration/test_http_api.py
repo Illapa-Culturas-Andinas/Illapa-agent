@@ -81,7 +81,7 @@ async def client(
 ) -> AsyncIterator[httpx.AsyncClient]:
     ctx = ModuleContext(settings=settings, llm=cast(Any, StubLLM("editorial")))
     graph = build_orchestrator(ctx, [module], checkpointer=persistence.checkpointer)
-    api = build_api(Services(persistence, graph, resolve, propose))
+    api = build_api(Services(persistence, graph, resolve, propose, cast(Any, None)))
     transport = httpx.ASGITransport(app=api)
     async with httpx.AsyncClient(transport=transport, base_url="http://agent") as http:
         yield http

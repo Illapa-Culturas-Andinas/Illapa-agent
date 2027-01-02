@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # Autocompletado de los campos: vacío usa el modelo del chat; aquí conviene uno rápido.
     suggestion_model: str | None = None
     suggestion_timeout_seconds: float = 30.0
+    # SEO de una página entera, con el modelo del chat.
+    seo_timeout_seconds: float = 90.0
 
     # Payload CMS (apps/cms). Puerto local 3001.
     cms_base_url: str = "http://localhost:3001"

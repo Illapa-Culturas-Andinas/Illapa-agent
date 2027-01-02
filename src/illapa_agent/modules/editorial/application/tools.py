@@ -73,11 +73,13 @@ def _fields(fields: tuple[SchemaField, ...]) -> str:
 
 def render(page: Page, texts: PageTexts, site: Site | None = None) -> str:
     summary = page.summary
+    notes = str(page.document.get("teamNotes") or "").strip()
     lines = [
         f"Página {summary.id}: {summary.title} "
         f"({summary.path or 'sin ruta'}, {summary.status or 'sin estado'})",
         f"Mercado: {site.name}, idioma {site.locale}" if site else "Mercado: sin sitio conocido",
         "",
+        *(["NOTAS DEL EQUIPO (internas, no se publican):", notes, ""] if notes else []),
         "TEXTOS (ruta, campo, límite y texto actual; '' = vacío, se puede redactar):",
     ]
     lines += [

@@ -111,6 +111,8 @@ En el CMS, `ASSISTANT_URL=http://<host del agente>:8100` (sin la variable, el ch
 | `POST /v1/conversations/{id}/messages` | `{"text": "...", "pageId": 9}` → respuesta del agente y `saved` (si guardó un borrador). |
 | `POST /v1/suggestions` | Texto para un campo mientras se llena: `{"mode": "complete\|write\|improve", "label", "language", "text", "maxLength", "context"}` → `{"text"}`. No guarda nada. |
 
+`POST /v1/seo` propone de una vez el SEO de una página, con el modelo del chat: `{"language", "panelLanguage", "keyword", "notes", "faq", "context"}` → `{"keyword", "title", "description", "excerpt", "faq": [{"question", "answer"}], "missing": ["…"]}`. `missing` son las preguntas para guías y ventas: lo que la página necesita y nadie ha escrito. No guarda nada.
+
 Cada petición lleva `Authorization: JWT <token del CMS>`; el agente la valida con `GET /api/users/me` del CMS y usa ese id de usuario: cada editor solo ve sus conversaciones (otra devuelve 404). Errores: 401 sin sesión válida, 409 si la conversación ya está respondiendo, 502 si falló el modelo (`model_credit` sin saldo, `model_key` clave rechazada, `model_busy` saturado, `agent_failed` el resto), 503 si el CMS no responde. La API escucha en `127.0.0.1` por defecto: no la exponga a internet, solo al servidor del CMS.
 
 ### Imagen Docker

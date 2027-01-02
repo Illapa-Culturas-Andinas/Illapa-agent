@@ -20,11 +20,18 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, Field
 
-from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX, SuggestionRequest, suggest
+from illapa_agent.modules.editorial import (
+    DRAFT_SAVED_PREFIX,
+    SeoProposal,
+    SeoRequest,
+    SuggestionRequest,
+    propose_seo,
+    suggest,
+)
 from illapa_agent.persistence import ConversationNotFound, Persistence
 from illapa_agent.shared.config import Settings, get_settings
 from illapa_agent.shared.context import AgentContext
-from illapa_agent.shared.llm import build_suggestion_model, failure_code
+from illapa_agent.shared.llm import build_chat_model, build_suggestion_model, failure_code
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +44,7 @@ class Editor:
 
 ResolveEditor = Callable[[str], Awaitable[int | None]]
 Suggest = Callable[[SuggestionRequest], Awaitable[str]]
+ProposeSeo = Callable[[SeoRequest], Awaitable[SeoProposal]]
 
 
 class SendMessage(BaseModel):
@@ -56,6 +64,20 @@ class AskSuggestion(BaseModel):
     text: str = Field(default="", max_length=8000)
     maxLength: int | None = Field(default=None, gt=0)
     context: list[ContextField] = Field(default_factory=list, max_length=40)
+
+
+class PageText(BaseModel):
+    label: str = Field(max_length=200)
+    text: str = Field(max_length=4000)
+
+
+class AskSeo(BaseModel):
+    language: Literal["es", "en", "pt"]
+    panelLanguage: Literal["es", "en", "pt"] = "es"
+    keyword: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=6000)
+    faq: bool = True
+    context: list[PageText] = Field(min_length=1, max_length=80)
 
 
 def _text(message: AnyMessage) -> str:
@@ -124,6 +146,7 @@ class Services:
     graph: Any
     resolve_editor: ResolveEditor
     suggest: Suggest
+    propose_seo: ProposeSeo
 
 
 def suggester(settings: Settings) -> Suggest:
@@ -132,6 +155,17 @@ def suggester(settings: Settings) -> Suggest:
     async def ask(request: SuggestionRequest) -> str:
         async with asyncio.timeout(settings.suggestion_timeout_seconds):
             return await suggest(llm, request)
+
+    return ask
+
+
+def seo_proposer(settings: Settings) -> ProposeSeo:
+    """Con el modelo del chat: es lo que se lee en Google, y se pide una vez por página."""
+    llm = build_chat_model(settings)
+
+    async def ask(request: SeoRequest) -> SeoProposal:
+        async with asyncio.timeout(settings.seo_timeout_seconds):
+            return await propose_seo(llm, request)
 
     return ask
 
@@ -248,6 +282,22 @@ def build_api(
             log.exception("Falló una sugerencia")
             raise HTTPException(502, failure_code(error)) from error
 
+    @api.post("/v1/seo")
+    async def seo(body: AskSeo, _who: CurrentEditor) -> SeoProposal:
+        request = SeoRequest(
+            language=body.language,
+            panel_language=body.panelLanguage,
+            keyword=body.keyword,
+            notes=body.notes,
+            faq=body.faq,
+            context=[(item.label, item.text) for item in body.context],
+        )
+        try:
+            return await deps().propose_seo(request)
+        except Exception as error:  # el modelo falló o tardó demasiado
+            log.exception("Falló una propuesta de SEO")
+            raise HTTPException(502, failure_code(error)) from error
+
     return api
 
 
@@ -263,7 +313,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with open_persistence(settings) as persistence:
             graph = create_graph(checkpointer=persistence.checkpointer, settings=settings)
             app.state.services = Services(
-                persistence, graph, cms_editor_resolver(settings), suggester(settings)
+                persistence,
+                graph,
+                cms_editor_resolver(settings),
+                suggester(settings),
+                seo_proposer(settings),
             )
             yield
 

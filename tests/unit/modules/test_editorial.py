@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from illapa_agent.modules.editorial import DRAFT_SAVED_PREFIX, EditorialModule
 from illapa_agent.modules.editorial.application.editor import PageEditor
+from illapa_agent.modules.editorial.application.tools import render
 from illapa_agent.modules.editorial.domain.models import (
     Category,
     CmsUnauthorized,
@@ -606,3 +607,11 @@ async def test_si_el_cms_falla_a_mitad_se_conserva_lo_guardado(settings: Setting
     assert failed.status == "error" and "no se sabe si quedó guardado" in failed.content
     assert "http://cms" not in failed.content  # el detalle interno no llega al modelo
     assert result["messages"][-1].content == messages[-1].content
+
+
+def test_las_notas_del_equipo_llegan_al_agente_pero_no_se_editan() -> None:
+    doc = {**page_document(), "teamNotes": "El paso es a las 5 am"}
+    summary = PageSummary(id=1, title="Salkantay", path="/x/", status="draft", site=1)
+    shown = render(Page(summary, doc, None), extract(doc, SCHEMA))
+    assert "NOTAS DEL EQUIPO" in shown and "El paso es a las 5 am" in shown
+    assert "teamNotes" not in texts_of(doc)

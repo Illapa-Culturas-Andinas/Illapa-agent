@@ -45,7 +45,7 @@ class SuggestionRequest:
     context: list[tuple[str, str]] = field(default_factory=list)  # otros campos: nombre y texto
 
 
-def _cut(text: str, limit: int) -> str:
+def cut(text: str, limit: int) -> str:
     """Recorta en un final de palabra: un texto más largo no se podría guardar."""
     if len(text) <= limit:
         return text
@@ -67,7 +67,7 @@ def clean(reply: str, request: SuggestionRequest) -> str:
         room = None if room is None else room - len(before)
     if room is None:
         return text
-    return _cut(text, room) if room > 0 else ""
+    return cut(text, room) if room > 0 else ""
 
 
 async def suggest(llm: BaseChatModel, request: SuggestionRequest) -> str:
